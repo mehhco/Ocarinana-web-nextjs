@@ -18,6 +18,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PendingLink } from "@/components/pending-link";
 import { sanitizeNextPath } from "@/lib/auth/safe-next";
+import {
+  buildAcquisitionMetadata,
+  readStoredAttribution,
+} from "@/lib/analytics/attribution";
+import { trackEvent } from "@/lib/analytics/track";
 
 export function SignUpForm({
   className,
@@ -46,14 +51,27 @@ export function SignUpForm({
     }
 
     try {
+      // 归因随注册一起落库：写进 user_metadata 的 acquisition_* 字段，
+      // 这样即使第三方统计没同意 Cookie，也能按渠道切分注册数。
+      const attribution = readStoredAttribution();
+      const acquisitionMetadata = buildAcquisitionMetadata(attribution);
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: getAuthRedirectUrl("/protected", window.location.origin),
+          ...(Object.keys(acquisitionMetadata).length > 0
+            ? { data: acquisitionMetadata }
+            : {}),
         },
       });
       if (error) throw error;
+
+      trackEvent("sign_up", {
+        method: "email",
+        channel: attribution?.source,
+      });
       
       // 如果用户已经自动登录，先登出，确保用户需要手动登录
       if (data.user && data.session) {

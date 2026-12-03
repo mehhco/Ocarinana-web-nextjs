@@ -5,6 +5,7 @@ import { CookieConsent } from "@/components/cookie-consent";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { BaiduAnalytics } from "@/components/analytics/baidu-analytics";
+import { AttributionCapture } from "@/components/analytics/attribution-capture";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { ResourceHints, COMMON_RESOURCE_HINTS } from "@/components/resource-hints";
 import {
@@ -83,11 +84,15 @@ export const metadata: Metadata = {
   alternates: {
     canonical: siteUrl,
   },
-  other: process.env.NEXT_PUBLIC_BAIDU_SITE_VERIFICATION
-    ? {
-        "baidu-site-verification": process.env.NEXT_PUBLIC_BAIDU_SITE_VERIFICATION,
-      }
-    : {},
+  other: {
+    // 搜索引擎站长平台验证。两个都是可选的，没配环境变量就不输出 meta。
+    ...(process.env.NEXT_PUBLIC_BAIDU_SITE_VERIFICATION
+      ? { "baidu-site-verification": process.env.NEXT_PUBLIC_BAIDU_SITE_VERIFICATION }
+      : {}),
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+      ? { "google-site-verification": process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+      : {}),
+  },
 };
 
 export default function RootLayout({
@@ -107,6 +112,7 @@ export default function RootLayout({
             {children}
             <ToastProvider />
             <CookieConsent />
+            <AttributionCapture />
           </ThemeProvider>
         </ErrorBoundary>
 

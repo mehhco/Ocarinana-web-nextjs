@@ -122,9 +122,18 @@ export default function PrivacyPolicy() {
             
             <h3 className="text-xl font-semibold mt-6 mb-3">5.1 必要 Cookie</h3>
             <p>用于身份验证和会话管理，无法禁用，否则无法使用服务。</p>
+            <p className="mt-3">
+              - <strong>oc_attr（来源归因）：</strong>记录您访问本站时链接上携带的渠道参数（如
+              utm_source、utm_medium、utm_campaign）和站外来源域名，用于在您注册时统计各渠道的注册数量。
+              该 Cookie 不包含任何用户标识，不跨站追踪，保留 90 天，您可随时在浏览器中清除。
+            </p>
 
             <h3 className="text-xl font-semibold mt-6 mb-3">5.2 分析 Cookie</h3>
-            <p>使用 Google Analytics 分析网站使用情况（匿名化）。您可以通过浏览器设置禁用。</p>
+            <p>
+              在您点击同意横幅中的「接受」后，我们才会加载 Google Analytics 与百度统计，用于分析网站使用情况
+              （Google Analytics 已启用 IP 匿名化）。若您未同意或选择拒绝，这两个统计脚本不会加载，
+              站点的全部功能仍可正常使用。
+            </p>
 
             <h3 className="text-xl font-semibold mt-6 mb-3">5.3 管理 Cookie</h3>
             <p>
