@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { autoPushUrl } from '@/lib/seo/auto-push';
+import { verifyCronRequest } from '@/lib/seo/cron-auth';
 
 /**
  * 推送单个URL到百度
@@ -9,8 +10,15 @@ import { autoPushUrl } from '@/lib/seo/auto-push';
  * {
  *   "url": "https://example.com/page"
  * }
+ *
+ * 需要 `Authorization: Bearer <CRON_SECRET>`，防止公开接口被刷配额。
  */
 export async function POST(request: NextRequest) {
+  const auth = verifyCronRequest(request);
+  if (!auth.ok) {
+    return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
+  }
+
   try {
     const body = await request.json();
     const { url } = body;

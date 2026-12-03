@@ -1,164 +1,130 @@
-# 自动化推送指南
+# 百度主动推送指南
 
-## 📋 功能说明
+> 2026-11-27 更新：推送目标改成「最近公开的乐谱页」，并给所有推送接口加了鉴权。
 
-已实现百度推送的自动化功能，支持以下方式：
+## 为什么改
 
-1. **手动触发推送** - 通过API端点手动推送
-2. **定时自动推送** - 每天自动推送sitemap中的所有URL（需要部署后生效）
-3. **单个URL推送** - 推送指定的单个URL
+原来的定时任务每天推 `lib/seo/public-routes.ts` 里那 20 个**固定静态页**。两个问题：
 
-## ⚠️ 重要提示
+1. **推错了对象**：静态页发布后不再变动，反复推是纯浪费；而真正对应「歌名 + 陶笛谱」搜索需求的乐谱页（当时 30 个，还在增长）从来没被主动推送过。
+2. **可能一直是推了个寂寞**：百度普通收录的日配额很低（旧文档里实测推完剩 `remain: 9`，即约 10 条/天）。一次推 20 个超过配额时百度会整批拒绝，等于每天推 0 条。
 
-**代码已创建，但需要部署后才能使用！**
+现在改成：**每天推最近公开的乐谱页，条数不超过配额。**
 
-请按照以下步骤操作：
-1. 提交并推送代码到Git仓库
-2. 等待Vercel自动部署完成
-3. 部署完成后即可使用自动化推送功能
+## 环境变量
 
-## 🚀 使用方法
+| 变量 | 类型 | 说明 |
+|---|---|---|
+| `BAIDU_PUSH_SITE` | Config | 站点地址，如 `https://www.ocarinana.com` |
+| `BAIDU_PUSH_TOKEN` | **Secret** | 百度站长平台「普通收录 → API 提交」里的 token |
+| `BAIDU_PUSH_DAILY_LIMIT` | Config | 每天最多推几条，默认 `10`，上限 100 |
+| `CRON_SECRET` | **Secret** | 定时任务鉴权，**必填**，32 位以上随机串 |
 
-### 1. 手动推送所有页面（推荐用于首次推送）
+> `CRON_SECRET` 没配时，推送接口会返回 503 并拒绝所有请求——这是故意的。宁可停一天，也不要在线上留一个谁都能调、一调就烧配额的公开接口。
 
-**方法A：使用GET请求**
-```bash
-curl https://www.ocarinana.com/api/seo/auto-push
-```
+## 定时任务
 
-**方法B：使用PowerShell**
-```powershell
-Invoke-RestMethod -Uri "https://www.ocarinana.com/api/seo/auto-push" -Method GET
-```
-
-**方法C：使用浏览器**
-直接访问：`https://www.ocarinana.com/api/seo/auto-push`
-
-### 2. 推送指定的URL列表
-
-```powershell
-Invoke-RestMethod -Uri "https://www.ocarinana.com/api/seo/auto-push" -Method POST -ContentType "application/json" -Body '{"urls": ["https://www.ocarinana.com/shop", "https://www.ocarinana.com/home"]}'
-```
-
-### 3. 推送单个URL
-
-```powershell
-Invoke-RestMethod -Uri "https://www.ocarinana.com/api/seo/auto-push-single" -Method POST -ContentType "application/json" -Body '{"url": "https://www.ocarinana.com/shop"}'
-```
-
-## ⏰ 定时自动推送
-
-已配置Vercel Cron Jobs，每天凌晨2点（UTC时间，即北京时间上午10点）自动推送sitemap中的所有URL。
-
-### Cron表达式说明
-- `0 2 * * *` = 每天UTC 02:00（北京时间 10:00）
-
-### 修改定时任务
-
-编辑 `vercel.json` 文件，修改 `schedule` 字段：
+`vercel.json`：
 
 ```json
 {
-  "crons": [
-    {
-      "path": "/api/seo/auto-push",
-      "schedule": "0 2 * * *"  // 修改这里
-    }
-  ]
+  "crons": [{ "path": "/api/seo/auto-push", "schedule": "0 2 * * *" }]
 }
 ```
 
-**常用Cron表达式：**
-- `0 2 * * *` - 每天凌晨2点（UTC）
-- `0 */6 * * *` - 每6小时
-- `0 0 * * 0` - 每周日凌晨（UTC）
-- `0 0 1 * *` - 每月1号凌晨（UTC）
+`0 2 * * *` 是 **UTC 02:00 = 北京时间 10:00**。
 
-## 📊 响应格式
+Vercel 触发 cron 时会自动带上 `Authorization: Bearer $CRON_SECRET`，不需要额外配置。
 
-### 成功响应
+改了 `vercel.json` 的 crons 必须重新部署才生效。
+
+## 手动推送
+
+所有接口都要带 `Authorization` 头。
+
+**推最近公开的乐谱（每天定时任务跑的就是这个，GET）**
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" \
+  https://www.ocarinana.com/api/seo/auto-push
+```
+
+**推全量静态页（POST，不带 body）**——首次建站或新增专题页时用一次即可
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
+  https://www.ocarinana.com/api/seo/auto-push
+```
+
+> 一句话记法：**GET 推乐谱，POST 推静态页。**
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"urls":["https://www.ocarinana.com/music-classroom/basic-music-theory"]}' \
+  https://www.ocarinana.com/api/seo/auto-push
+```
+
+**推单个 URL**
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://www.ocarinana.com/shop"}' \
+  https://www.ocarinana.com/api/seo/auto-push-single
+```
+
+## 响应格式
+
+成功：
+
 ```json
 {
   "success": true,
   "message": "成功推送 8 个URL，剩余配额：1",
   "pushed": 8,
   "failed": 0,
-  "details": {
-    "success": 8,
-    "remain": 1
-  }
+  "details": { "success": 8, "remain": 1 }
 }
 ```
 
-### 失败响应
+失败：
+
 ```json
-{
-  "success": false,
-  "message": "错误信息",
-  "pushed": 0,
-  "failed": 8
-}
+{ "success": false, "message": "错误信息", "pushed": 0, "failed": 8 }
 ```
 
-## 🔧 在代码中集成
+## 怎么确认它真的在跑
 
-### 在页面更新时自动推送
+1. Vercel → 项目 → **Logs**，筛 `/api/seo/auto-push`
+2. 看每天北京时间 10:00 左右那条记录的返回内容
+3. 重点看两个数字：`成功推送 N 个URL` 和 `剩余配额 M`
 
-如果需要在页面内容更新时自动推送，可以在相应的API路由中添加：
+如果看到 `over quota` 或 `HTTP error! status: 4xx`，说明 `BAIDU_PUSH_DAILY_LIMIT` 设大了，往下调。
 
-```typescript
-import { autoPushUrl } from '@/lib/seo/auto-push';
+如果看到 `CRON_SECRET 未配置`，回 Vercel 补这个环境变量再重新部署。
 
-// 在页面更新后
-const pushResult = await autoPushUrl('https://www.ocarinana.com/shop');
-if (pushResult.success) {
-  console.log('页面已推送到百度');
-}
-```
+## 常见问题
 
-### 在部署后自动推送
+**503 —— CRON_SECRET 未配置**
+在 Vercel 新增 `CRON_SECRET`（Secret 类型）后重新部署。
 
-可以在Vercel的部署后钩子中调用：
+**401 —— 未授权的推送请求**
+手动调用时没带 `Authorization: Bearer <CRON_SECRET>`，或值不匹配。
 
-1. 在Vercel Dashboard中设置环境变量
-2. 在部署后脚本中调用API
+**返回 over quota / 4xx**
+当天配额用完了。等第二天，或把 `BAIDU_PUSH_DAILY_LIMIT` 调小。
 
-或者使用GitHub Actions：
+**推送成功但没收录**
+主动推送只加速发现，不保证收录。收录看的是页面质量——这也是为什么接下来要把曲库从 30 个页面做上去。
 
-```yaml
-- name: Push to Baidu after deploy
-  run: |
-    curl -X GET https://www.ocarinana.com/api/seo/auto-push
-```
+## 相关文件
 
-## ⚠️ 注意事项
-
-1. **配额限制**：百度每日推送配额有限，建议：
-   - 首次部署后手动推送一次
-   - 定时任务设置为每天一次即可
-   - 避免频繁推送相同URL
-
-2. **错误处理**：如果推送失败，检查：
-   - 环境变量是否正确配置
-   - 配额是否用完
-   - Token是否有效
-
-3. **性能考虑**：
-   - 批量推送比单个推送更高效
-   - 建议在非高峰时段执行定时任务
-
-## 📝 测试
-
-测试自动化推送功能：
-
-```powershell
-# 测试推送所有页面
-Invoke-RestMethod -Uri "https://www.ocarinana.com/api/seo/auto-push" -Method GET
-
-# 测试推送指定URL
-Invoke-RestMethod -Uri "https://www.ocarinana.com/api/seo/auto-push" -Method POST -ContentType "application/json" -Body '{"urls": ["https://www.ocarinana.com"]}'
-
-# 测试单个URL推送
-Invoke-RestMethod -Uri "https://www.ocarinana.com/api/seo/auto-push-single" -Method POST -ContentType "application/json" -Body '{"url": "https://www.ocarinana.com"}'
-```
-
+| 文件 | 作用 |
+|---|---|
+| `vercel.json` | cron 定义 |
+| `lib/seo/auto-push.ts` | 推送编排（推乐谱 / 推静态页） |
+| `lib/seo/push-targets.ts` | 推多少条、URL 怎么拼 |
+| `lib/seo/cron-auth.ts` | 定时任务鉴权 |
+| `lib/seo/baidu-push.ts` | 调百度接口 |
+| `lib/scores/public-list.ts` | 取最近公开乐谱的 id |

@@ -48,3 +48,13 @@ next-env.d.ts
 
 # OS
 Thumbs.db
+
+# 内部增长/运营文档：仓库是公开的，这些不发布
+/docs/GROWTH_PLAN.md
+/docs/XIAOHONGSHU_LAUNCH_COPY.md
+/docs/D1_ANALYTICS_SETUP.md
+
+# 内部产品规划与平台研究：不发布
+/docs/ANDROID_APP_RESEARCH.md
+/docs/IOS_APP_RESEARCH.md
+/docs/WECHAT_MINIPROGRAM_RESEARCH.md

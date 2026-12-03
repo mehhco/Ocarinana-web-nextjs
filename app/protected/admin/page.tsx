@@ -15,6 +15,12 @@ import {
 } from '@/lib/admin/dashboard';
 import { formatCnyFromCents } from '@/lib/billing/plans';
 import { formatDateTime } from '@/lib/personal-center';
+import {
+  fetchRecentPushLogs,
+  formatPushLogSummary,
+  type PushLogEntry,
+  type PushLogStatus,
+} from '@/lib/seo/push-log';
 
 export const dynamic = 'force-dynamic';
 
@@ -389,8 +395,87 @@ function OrderStatusStrip({ summary }: { summary: AdminDashboardSummary }) {
   );
 }
 
+function pushTargetLabel(target: string) {
+  if (target === 'scores') return '公开乐谱';
+  if (target === 'static') return '静态页';
+  if (target === 'custom') return '指定列表';
+  return target;
+}
+
+function pushTriggerLabel(trigger: string) {
+  if (trigger === 'cron') return '定时任务';
+  if (trigger === 'manual') return '手动';
+  return trigger;
+}
+
+function PushLogSection({
+  entries,
+  status,
+}: {
+  entries: PushLogEntry[];
+  status: PushLogStatus;
+}) {
+  const emptyMessage =
+    status === 'missing'
+      ? '推送记录表还没建：请在 Supabase 执行 supabase/migrations/0016_seo_push_logs.sql。'
+      : status === 'error'
+        ? '暂时读不到推送记录，请检查 SUPABASE_SERVICE_ROLE_KEY 与 seo_push_logs 的表权限。'
+        : '还没有推送记录。部署后第一次定时任务跑完就会出现在这里。';
+
+  return (
+    <DataSection
+      title="百度推送记录"
+      description="每天北京时间 10 点后自动推送最近公开的乐谱。这里能看到每次推送是否成功，以及百度返回的当日剩余配额。"
+      minWidth="880px"
+    >
+      <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
+        <tr>
+          <th className="py-3 pr-4 font-semibold">时间</th>
+          <th className="py-3 pr-4 font-semibold">触发</th>
+          <th className="py-3 pr-4 font-semibold">目标</th>
+          <th className="py-3 pr-4 font-semibold">结果</th>
+          <th className="py-3 pr-4 font-semibold">详情</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-zinc-100">
+        {entries.length > 0 ? (
+          entries.map((entry) => (
+            <tr key={entry.id}>
+              <td className="py-3 pr-4 text-zinc-600">{formatDateTime(entry.ranAt)}</td>
+              <td className="py-3 pr-4 text-zinc-600">{pushTriggerLabel(entry.trigger)}</td>
+              <td className="py-3 pr-4 text-zinc-600">{pushTargetLabel(entry.target)}</td>
+              <td className="py-3 pr-4">
+                <Badge
+                  variant="outline"
+                  className={
+                    entry.success
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-rose-200 bg-rose-50 text-rose-800'
+                  }
+                >
+                  {entry.success ? '成功' : '失败'}
+                </Badge>
+              </td>
+              <td className="py-3 pr-4 text-zinc-600">{formatPushLogSummary(entry)}</td>
+            </tr>
+          ))
+        ) : (
+          <tr>
+            <td colSpan={5} className="py-8 text-center text-zinc-500">
+              {emptyMessage}
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </DataSection>
+  );
+}
+
 export default async function AdminDashboardPage() {
-  const data = await getAdminDashboardData();
+  const [data, pushLogs] = await Promise.all([
+    getAdminDashboardData(),
+    fetchRecentPushLogs(),
+  ]);
   const { activeSubscriptions, dailyTrends, recentOrders, recentScores, recentUsers, summary } = data;
 
   const metrics = [
@@ -569,6 +654,8 @@ export default async function AdminDashboardPage() {
           )}
         </tbody>
       </DataSection>
+
+      <PushLogSection entries={pushLogs.entries} status={pushLogs.status} />
     </>
   );
 }

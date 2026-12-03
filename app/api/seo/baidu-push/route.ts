@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pushUrlToBaidu, pushUrlsToBaidu, getBaiduPushConfig } from '@/lib/seo/baidu-push';
+import { verifyCronRequest } from '@/lib/seo/cron-auth';
 
 /**
  * 百度推送API路由
@@ -14,8 +15,15 @@ import { pushUrlToBaidu, pushUrlsToBaidu, getBaiduPushConfig } from '@/lib/seo/b
  * {
  *   "url": "https://example.com/page"
  * }
+ *
+ * 需要 `Authorization: Bearer <CRON_SECRET>`，防止公开接口被刷配额。
  */
 export async function POST(request: NextRequest) {
+  const auth = verifyCronRequest(request);
+  if (!auth.ok) {
+    return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
+  }
+
   try {
     const config = getBaiduPushConfig();
     

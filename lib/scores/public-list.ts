@@ -118,6 +118,38 @@ export async function fetchPublicScoreSettingsSamples(
   );
 }
 
+/**
+ * 只取最近公开乐谱的 score_id，用于百度主动推送。
+ *
+ * 不 select document：推送只需要 URL，没必要把整份谱面 JSON 拉下来。
+ */
+export async function fetchRecentPublicScoreIds(limit: number): Promise<string[]> {
+  if (!Number.isFinite(limit) || limit <= 0) {
+    return [];
+  }
+
+  const supabase = createPublicClient();
+
+  if (!supabase) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from('scores')
+    .select('score_id')
+    .eq('is_public', true)
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .limit(limit);
+
+  if (error || !data) {
+    return [];
+  }
+
+  return (data as Array<{ score_id?: string | null }>)
+    .map((row) => row.score_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
 export function getInstrumentLabel(instrumentType: string | null | undefined): string {
   return instrumentType === '6-hole' ? '六孔' : '十二孔';
 }

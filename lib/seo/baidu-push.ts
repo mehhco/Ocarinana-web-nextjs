@@ -10,7 +10,7 @@ interface BaiduPushOptions {
   token: string;
 }
 
-interface BaiduPushResponse {
+export interface BaiduPushResponse {
   success: number;
   remain: number;
   not_same_site?: string[];
