@@ -1,7 +1,6 @@
 "use client";
 
 import Link, { type LinkProps } from "next/link";
-import { usePathname } from "next/navigation";
 import {
   useEffect,
   useState,
@@ -10,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { LoadingButtonContent } from "@/components/loading-button-content";
+import { isSameHrefTarget, toHrefKey } from "@/lib/navigation/href-key";
 import { cn } from "@/lib/utils";
 
 type PendingLinkProps = LinkProps &
@@ -39,12 +39,23 @@ export function PendingLink({
   target,
   ...props
 }: PendingLinkProps) {
-  const pathname = usePathname();
-  const [isPending, setIsPending] = useState(false);
+  /**
+   * 记录「点击时那个链接指向哪里」，而不是一个布尔值。
+   *
+   * 原来用 usePathname 变化来复位，但翻页只改查询串（/scores?page=2），
+   * pathname 始终是 /scores，复位永远不触发，按钮就永久停在「加载中...」。
+   *
+   * 现在导航完成后组件会拿到新的 href（第 3 页的「下一页」已指向 ?page=4），
+   * 与点击时记录的 key 不再相等，pending 自然失效，不依赖 pathname。
+   */
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const isPending = isSameHrefTarget(pendingHref, href);
 
   useEffect(() => {
-    setIsPending(false);
-  }, [pathname]);
+    if (pendingHref !== null && !isSameHrefTarget(pendingHref, href)) {
+      setPendingHref(null);
+    }
+  }, [href, pendingHref]);
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
@@ -68,7 +79,7 @@ export function PendingLink({
       return;
     }
 
-    setIsPending(true);
+    setPendingHref(toHrefKey(href));
   }
 
   return (
