@@ -16,6 +16,10 @@ import {
 import { formatCnyFromCents } from '@/lib/billing/plans';
 import { formatDateTime } from '@/lib/personal-center';
 import {
+  getBaiduPushConfigSummary,
+  type BaiduPushConfigSummary,
+} from '@/lib/seo/baidu-push';
+import {
   fetchRecentPushLogs,
   formatPushLogSummary,
   type PushLogEntry,
@@ -316,11 +320,13 @@ function TrendOverview({ trends }: { trends: AdminDailyTrendPoint[] }) {
 function DataSection({
   children,
   description,
+  extra,
   minWidth = '760px',
   title,
 }: {
   children: ReactNode;
   description: string;
+  extra?: ReactNode;
   minWidth?: string;
   title: string;
 }) {
@@ -329,6 +335,7 @@ function DataSection({
       <div className="mb-4">
         <h2 className="text-lg font-semibold text-zinc-950">{title}</h2>
         <p className="mt-1 text-sm text-zinc-500">{description}</p>
+        {extra}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm" style={{ minWidth }}>
@@ -409,9 +416,11 @@ function pushTriggerLabel(trigger: string) {
 }
 
 function PushLogSection({
+  config,
   entries,
   status,
 }: {
+  config: BaiduPushConfigSummary;
   entries: PushLogEntry[];
   status: PushLogStatus;
 }) {
@@ -427,6 +436,17 @@ function PushLogSection({
       title="百度推送记录"
       description="每天北京时间 10 点后自动推送最近公开的乐谱。这里能看到每次推送是否成功，以及百度返回的当日剩余配额。"
       minWidth="880px"
+      extra={
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md border border-zinc-100 bg-zinc-50 px-3 py-2 font-mono text-xs text-zinc-600">
+          <span>当前 site：{config.site ?? '未配置'}</span>
+          <span>
+            当前 token：
+            {config.tokenConfigured
+              ? `长度 ${config.tokenLength} · 指纹 ${config.tokenFingerprint}`
+              : '未配置'}
+          </span>
+        </div>
+      }
     >
       <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
         <tr>
@@ -476,6 +496,7 @@ export default async function AdminDashboardPage() {
     getAdminDashboardData(),
     fetchRecentPushLogs(),
   ]);
+  const pushConfig = getBaiduPushConfigSummary();
   const { activeSubscriptions, dailyTrends, recentOrders, recentScores, recentUsers, summary } = data;
 
   const metrics = [
@@ -655,7 +676,11 @@ export default async function AdminDashboardPage() {
         </tbody>
       </DataSection>
 
-      <PushLogSection entries={pushLogs.entries} status={pushLogs.status} />
+      <PushLogSection
+        config={pushConfig}
+        entries={pushLogs.entries}
+        status={pushLogs.status}
+      />
     </>
   );
 }

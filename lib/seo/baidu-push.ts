@@ -5,6 +5,8 @@
  * 参考文档：https://ziyuan.baidu.com/college/courseinfo?id=267&page=2#h2_article_title16
  */
 
+import { createHash } from 'node:crypto';
+
 interface BaiduPushOptions {
   site: string;
   token: string;
@@ -234,5 +236,34 @@ export function getBaiduPushConfig(): BaiduPushOptions | null {
   const cleanSite = site.replace(/\/$/, '');
 
   return { site: cleanSite, token };
+}
+
+/**
+ * 运行时实际生效的推送配置摘要，用于后台排查。
+ *
+ * 只暴露站点、token 长度和不可逆指纹，不暴露 token 本身：
+ * 「token is not valid」这类错误，绝大多数是环境变量没更新、
+ * 没重新部署、或站点写法不一致，比对这三项就能定位。
+ */
+export interface BaiduPushConfigSummary {
+  site: string | null;
+  tokenConfigured: boolean;
+  tokenLength: number;
+  /** sha256(token) 前 8 位，可与正确 token 的指纹直接比对 */
+  tokenFingerprint: string;
+}
+
+export function getBaiduPushConfigSummary(): BaiduPushConfigSummary {
+  const config = getBaiduPushConfig();
+  const token = config?.token ?? '';
+
+  return {
+    site: config?.site ?? null,
+    tokenConfigured: Boolean(token),
+    tokenLength: token.length,
+    tokenFingerprint: token
+      ? createHash('sha256').update(token).digest('hex').slice(0, 8)
+      : '',
+  };
 }
 
