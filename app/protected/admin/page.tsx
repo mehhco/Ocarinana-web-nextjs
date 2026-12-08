@@ -15,6 +15,8 @@ import {
 } from '@/lib/admin/dashboard';
 import { formatCnyFromCents } from '@/lib/billing/plans';
 import { formatDateTime } from '@/lib/personal-center';
+import { PendingSubmitButton } from '@/components/pending-submit-button';
+import { pushRecentScoresNowAction } from './push-actions';
 import {
   getBaiduPushConfigSummary,
   type BaiduPushConfigSummary,
@@ -406,6 +408,7 @@ function pushTargetLabel(target: string) {
   if (target === 'scores') return '公开乐谱';
   if (target === 'static') return '静态页';
   if (target === 'custom') return '指定列表';
+  if (target === 'auth') return '鉴权拦截';
   return target;
 }
 
@@ -437,14 +440,24 @@ function PushLogSection({
       description="每天北京时间 10 点后自动推送最近公开的乐谱。这里能看到每次推送是否成功，以及百度返回的当日剩余配额。"
       minWidth="880px"
       extra={
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md border border-zinc-100 bg-zinc-50 px-3 py-2 font-mono text-xs text-zinc-600">
-          <span>当前 site：{config.site ?? '未配置'}</span>
-          <span>
-            当前 token：
-            {config.tokenConfigured
-              ? `长度 ${config.tokenLength} · 指纹 ${config.tokenFingerprint}`
-              : '未配置'}
-          </span>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-100 bg-zinc-50 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs text-zinc-600">
+            <span>当前 site：{config.site ?? '未配置'}</span>
+            <span>
+              当前 token：
+              {config.tokenConfigured
+                ? `长度 ${config.tokenLength} · 指纹 ${config.tokenFingerprint}`
+                : '未配置'}
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-zinc-500">会消耗当日配额</span>
+            <form action={pushRecentScoresNowAction}>
+              <PendingSubmitButton size="sm" variant="outline" loadingText="推送中...">
+                立即推送一次
+              </PendingSubmitButton>
+            </form>
+          </div>
         </div>
       }
     >

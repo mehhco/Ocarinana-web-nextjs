@@ -7,6 +7,33 @@ import { recordPushLog } from '@/lib/seo/push-log';
 export const dynamic = 'force-dynamic';
 
 /**
+ * 记录「定时任务被鉴权拦下」。
+ *
+ * 只有带 x-vercel-cron-schedule 头才记 —— 这个头只在 Vercel 触发 cron 时出现，
+ * 所以外部扫描公开接口不会把日志表刷爆。
+ *
+ * 之前这里直接 return，导致「cron 没跑」和「cron 跑了但被拦住」在后台
+ * 看起来完全一样（都是没有记录），排查时无法区分。
+ */
+async function recordCronRejection(request: NextRequest, status: number): Promise<void> {
+  const cronSchedule = request.headers.get('x-vercel-cron-schedule');
+
+  if (!cronSchedule) {
+    return;
+  }
+
+  await recordPushLog({
+    trigger: 'cron',
+    target: 'auth',
+    success: false,
+    pushed: 0,
+    failed: 0,
+    message: `定时任务鉴权失败（HTTP ${status}）：CRON_SECRET 未配置，或与 Vercel 下发的值不一致。`,
+    details: { cronSchedule, status },
+  });
+}
+
+/**
  * 百度主动推送
  *
  * GET  /api/seo/auto-push —— 定时任务入口（见 vercel.json 的 crons）
@@ -21,6 +48,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   const auth = verifyCronRequest(request);
   if (!auth.ok) {
+    await recordCronRejection(request, auth.status);
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 
@@ -70,6 +98,7 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const auth = verifyCronRequest(request);
   if (!auth.ok) {
+    await recordCronRejection(request, auth.status);
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 

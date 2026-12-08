@@ -11,7 +11,11 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export type PushLogTrigger = 'cron' | 'manual';
-export type PushLogTarget = 'scores' | 'static' | 'custom';
+/**
+ * auth = 定时任务被鉴权拦下（没能走到推送逻辑）。
+ * 单独标出来，否则「没跑」和「被拦住」在后台看起来都是没有记录。
+ */
+export type PushLogTarget = 'scores' | 'static' | 'custom' | 'auth';
 
 export type PushLogStatus = 'ok' | 'missing' | 'error';
 
