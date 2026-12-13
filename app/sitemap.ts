@@ -6,13 +6,23 @@ import {
   type LandingScoreCounts,
 } from '@/lib/scores/landing-policy';
 import { fetchPublicScoreSettingsSamples } from '@/lib/scores/public-list';
+import {
+  buildScoreProfile,
+  buildScoreVariants,
+  getIndexableScoreVariants,
+  getNativeScoreSettings,
+} from '@/lib/scores/score-variants';
+import { hasFingering } from '@/components/editor/lib/fingeringMap';
 import { publicStaticRoutes, SITE_LAST_MODIFIED } from '@/lib/seo/public-routes';
 import { siteUrl } from '@/lib/seo/site';
+import type { ScoreDocument } from '@/lib/editor/types';
 
 export const revalidate = 3600;
 
 type PublicScoreSitemapRow = {
   score_id: string;
+  title: string | null;
+  document: Partial<ScoreDocument> | null;
   updated_at: string | null;
   published_at: string | null;
 };
@@ -37,7 +47,7 @@ async function getPublicScoreUrls(): Promise<MetadataRoute.Sitemap> {
 
     const { data, error } = await supabase
       .from('scores')
-      .select('score_id, updated_at, published_at')
+      .select('score_id, title, document, updated_at, published_at')
       .eq('is_public', true)
       .order('published_at', { ascending: false, nullsFirst: false })
       .limit(1000);
@@ -46,12 +56,43 @@ async function getPublicScoreUrls(): Promise<MetadataRoute.Sitemap> {
       return [];
     }
 
-    return (data as PublicScoreSitemapRow[]).map((score) => ({
-      url: `${siteUrl}/scores/${score.score_id}`,
-      lastModified: score.updated_at ? new Date(score.updated_at) : SITE_LAST_MODIFIED,
-      changeFrequency: 'monthly',
-      priority: 0.65,
-    }));
+    const urls: MetadataRoute.Sitemap = [];
+
+    for (const score of data as PublicScoreSitemapRow[]) {
+      const lastModified = score.updated_at ? new Date(score.updated_at) : SITE_LAST_MODIFIED;
+      const title = score.title || '未命名曲谱';
+      const settings = score.document?.settings;
+      const native = getNativeScoreSettings(settings);
+      const profile = buildScoreProfile(score.document);
+      const variants = buildScoreVariants({
+        scoreId: score.score_id,
+        title,
+        native,
+        profile,
+        timeSignature: settings?.timeSignature || '4/4',
+        hasFingering,
+      });
+
+      urls.push({
+        url: `${siteUrl}/scores/${score.score_id}`,
+        lastModified,
+        changeFrequency: 'monthly',
+        priority: 0.65,
+      });
+
+      if (profile.noteCount > 0) {
+        for (const variant of getIndexableScoreVariants(variants)) {
+          urls.push({
+            url: `${siteUrl}${variant.href}`,
+            lastModified,
+            changeFrequency: 'monthly',
+            priority: 0.6,
+          });
+        }
+      }
+    }
+
+    return urls;
   } catch {
     return [];
   }

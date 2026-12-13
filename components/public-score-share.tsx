@@ -19,6 +19,8 @@ interface PublicScoreShareProps {
   keySignature: string;
   timeSignature: string;
   url: string;
+  /** 只显示三个图标按钮，用在曲谱页头部 */
+  compact?: boolean;
 }
 
 async function copyText(text: string) {
@@ -49,6 +51,7 @@ export function PublicScoreShare({
   keySignature,
   timeSignature,
   url,
+  compact = false,
 }: PublicScoreShareProps) {
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -176,26 +179,24 @@ export function PublicScoreShare({
 
   return (
     <>
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-medium text-zinc-600">分享乐谱</p>
-          <p className="text-[11px] text-zinc-500">发给笛友或扫码查看</p>
-        </div>
-        <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+      {compact ? (
+        <div className="flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
-            className="h-9 border-zinc-300 bg-white/70 px-3 text-zinc-700 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+            size="icon"
+            className="h-8 w-8 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+            aria-label="分享乐谱"
+            title="分享乐谱"
             onClick={handleShare}
           >
             <Share2 className="h-4 w-4" />
-            分享
           </Button>
           <Button
             type="button"
             variant="outline"
             size="icon"
-            className="h-9 w-9 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+            className="h-8 w-8 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
             aria-label="复制分享链接"
             title="复制分享链接"
             onClick={() => copyShareLink("copy")}
@@ -207,7 +208,7 @@ export function PublicScoreShare({
             variant="outline"
             size="icon"
             ref={qrTriggerRef}
-            className="h-9 w-9 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+            className="h-8 w-8 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
             aria-label="显示分享二维码"
             title="显示分享二维码"
             onClick={handleShowQr}
@@ -215,7 +216,48 @@ export function PublicScoreShare({
             <QrCode className="h-4 w-4" />
           </Button>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-medium text-zinc-600">分享乐谱</p>
+            <p className="text-[11px] text-zinc-500">发给笛友或扫码查看</p>
+          </div>
+          <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 border-zinc-300 bg-white/70 px-3 text-zinc-700 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+              onClick={handleShare}
+            >
+              <Share2 className="h-4 w-4" />
+              分享
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-9 w-9 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+              aria-label="复制分享链接"
+              title="复制分享链接"
+              onClick={() => copyShareLink("copy")}
+            >
+              {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              ref={qrTriggerRef}
+              className="h-9 w-9 border-zinc-300 bg-white/70 text-zinc-600 hover:border-emerald-700 hover:bg-white hover:text-emerald-800"
+              aria-label="显示分享二维码"
+              title="显示分享二维码"
+              onClick={handleShowQr}
+            >
+              <QrCode className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {mounted && qrOpen
         ? createPortal(

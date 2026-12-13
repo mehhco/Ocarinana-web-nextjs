@@ -15,6 +15,8 @@ import type { ScoreDocument } from "@/lib/editor/types";
 
 const PUBLIC_SCORE_VIEWER_DISPLAY_STORAGE_KEY = "ocarinana.publicScore.viewerDisplay";
 
+export type ViewerDisplayPreset = "native" | "teaching" | "performance";
+
 interface ViewerDisplayPreferences {
   showLyrics: boolean;
   showFingering: boolean;
@@ -22,6 +24,8 @@ interface ViewerDisplayPreferences {
 
 interface PublicScoreViewerProps {
   document: Partial<ScoreDocument>;
+  /** 教学版/演奏版预设；native 时沿用旧的本地偏好逻辑 */
+  displayPreset?: ViewerDisplayPreset;
 }
 
 function getDefaultViewerDisplayPreferences(document: Partial<ScoreDocument>): ViewerDisplayPreferences {
@@ -29,6 +33,27 @@ function getDefaultViewerDisplayPreferences(document: Partial<ScoreDocument>): V
     showLyrics: document.settings?.showLyrics ?? false,
     showFingering: document.settings?.showFingering ?? true,
   };
+}
+
+function getPresetViewerDisplayPreferences(
+  document: Partial<ScoreDocument>,
+  preset: ViewerDisplayPreset
+): ViewerDisplayPreferences | null {
+  if (preset === "teaching") {
+    return {
+      showLyrics: document.settings?.showLyrics ?? false,
+      showFingering: true,
+    };
+  }
+
+  if (preset === "performance") {
+    return {
+      showLyrics: false,
+      showFingering: false,
+    };
+  }
+
+  return null;
 }
 
 function parseStoredViewerDisplayPreferences(value: string | null): ViewerDisplayPreferences | null {
@@ -66,7 +91,7 @@ function storeViewerDisplayPreferences(preferences: ViewerDisplayPreferences) {
   }
 }
 
-export function PublicScoreViewer({ document }: PublicScoreViewerProps) {
+export function PublicScoreViewer({ document, displayPreset = "native" }: PublicScoreViewerProps) {
   const initialize = useScoreStore((state) => state.initialize);
   const title = useScoreStore((state) => state.document.title);
   const setExporting = useScoreStore((state) => state.setExporting);
@@ -75,19 +100,29 @@ export function PublicScoreViewer({ document }: PublicScoreViewerProps) {
   const [ready, setReady] = useState(false);
   const [displayScale, setDisplayScale] = useScoreDisplayScale();
   const [viewerDisplay, setViewerDisplay] = useState<ViewerDisplayPreferences>(() =>
+    getPresetViewerDisplayPreferences(document, displayPreset) ??
     getDefaultViewerDisplayPreferences(document)
   );
 
   useEffect(() => {
     initialize(document);
-    setViewerDisplay(getStoredViewerDisplayPreferences() ?? getDefaultViewerDisplayPreferences(document));
+    setViewerDisplay(
+      getPresetViewerDisplayPreferences(document, displayPreset) ??
+        getStoredViewerDisplayPreferences() ??
+        getDefaultViewerDisplayPreferences(document)
+    );
     setReady(true);
-  }, [document, initialize]);
+  }, [document, initialize, displayPreset]);
 
-  const updateViewerDisplay = useCallback((nextPreferences: ViewerDisplayPreferences) => {
-    setViewerDisplay(nextPreferences);
-    storeViewerDisplayPreferences(nextPreferences);
-  }, []);
+  const updateViewerDisplay = useCallback(
+    (nextPreferences: ViewerDisplayPreferences) => {
+      setViewerDisplay(nextPreferences);
+      if (displayPreset === "native") {
+        storeViewerDisplayPreferences(nextPreferences);
+      }
+    },
+    [displayPreset]
+  );
 
   const toggleLyrics = useCallback(() => {
     updateViewerDisplay({
@@ -158,6 +193,11 @@ export function PublicScoreViewer({ document }: PublicScoreViewerProps) {
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.045]">
         <div className="flex flex-wrap items-center gap-2">
+          {displayPreset !== "native" && (
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200">
+              {displayPreset === "teaching" ? "教学版" : "演奏版"}
+            </span>
+          )}
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">显示</span>
           <Button
             type="button"
