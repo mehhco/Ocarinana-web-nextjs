@@ -13,6 +13,8 @@ import {
   absoluteUrl,
   defaultKeywords,
   defaultOpenGraphImage,
+  defaultSocialImageHeight,
+  defaultSocialImageWidth,
   defaultTwitterImage,
   siteDescription,
   siteUrl,
@@ -48,8 +50,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: absoluteUrl(defaultOpenGraphImage),
-        width: 1200,
-        height: 630,
+        width: defaultSocialImageWidth,
+        height: defaultSocialImageHeight,
         alt: "Ocarinana 在线陶笛谱生成器",
       },
     ],
@@ -73,12 +75,11 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: [
-      { url: "/icon.png", type: "image/png" },
-      { url: "/favicon.ico", type: "image/x-icon" },
-    ],
-    shortcut: "/icon.png",
-    apple: "/apple-icon.png",
+    // /favicon.ico 由 app/ 目录的文件约定自动输出（内含 16/32/48/64 多尺寸），
+    // 这里补一张高分屏 PNG 与 iOS 主屏图标，避免重复声明 favicon。
+    icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   manifest: "/manifest.json",
   alternates: {

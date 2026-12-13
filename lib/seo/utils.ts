@@ -1,5 +1,13 @@
 import type { Metadata } from 'next';
-import { SITE_NAME, absoluteUrl, siteUrl } from '@/lib/seo/site';
+import {
+  SITE_NAME,
+  absoluteUrl,
+  defaultOpenGraphImage,
+  defaultSocialImageHeight,
+  defaultSocialImageWidth,
+  defaultTwitterImage,
+  siteUrl,
+} from '@/lib/seo/site';
 
 /**
  * SEO工具函数库
@@ -40,16 +48,16 @@ export function generateMetadata(config: SEOConfig): Metadata {
         ? [
             {
               url: absoluteUrl(config.image),
-              width: 1200,
-              height: 630,
+              width: defaultSocialImageWidth,
+              height: defaultSocialImageHeight,
               alt: config.title,
             },
           ]
         : [
             {
-              url: absoluteUrl('/opengraph-image.webp'),
-              width: 1200,
-              height: 630,
+              url: absoluteUrl(defaultOpenGraphImage),
+              width: defaultSocialImageWidth,
+              height: defaultSocialImageHeight,
               alt: config.title,
             },
           ],
@@ -65,7 +73,7 @@ export function generateMetadata(config: SEOConfig): Metadata {
       description: config.description,
       images: config.image
         ? [absoluteUrl(config.image)]
-        : [absoluteUrl('/twitter-image.webp')],
+        : [absoluteUrl(defaultTwitterImage)],
     },
     robots: {
       index: !config.noindex,

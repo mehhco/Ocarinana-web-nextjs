@@ -21,8 +21,13 @@ export const defaultKeywords = [
   'ocarina sheet music',
 ];
 
-export const defaultOpenGraphImage = '/opengraph-image.webp';
-export const defaultTwitterImage = '/twitter-image.webp';
+export const siteLogo = '/logo.png';
+export const siteLogoSize = 512;
+
+export const defaultOpenGraphImage = '/opengraph-image.jpg';
+export const defaultTwitterImage = '/twitter-image.jpg';
+export const defaultSocialImageWidth = 1200;
+export const defaultSocialImageHeight = 630;
 
 export function absoluteUrl(path = '/') {
   if (/^https?:\/\//i.test(path)) {

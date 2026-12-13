@@ -88,10 +88,16 @@ export function SoftwareApplicationSchema({
   );
 }
 
+interface SchemaLogo {
+  url: string;
+  width?: number;
+  height?: number;
+}
+
 interface OrganizationSchemaProps {
   name: string;
   url: string;
-  logo?: string;
+  logo?: string | SchemaLogo;
   description: string;
   sameAs?: string[];
 }
@@ -108,7 +114,17 @@ export function OrganizationSchema({
     '@type': 'Organization',
     name,
     url,
-    logo,
+    logo:
+      typeof logo === 'string'
+        ? logo
+        : logo
+          ? {
+              '@type': 'ImageObject',
+              url: logo.url,
+              width: logo.width,
+              height: logo.height,
+            }
+          : undefined,
     description,
     sameAs: sameAs || [],
   };
@@ -346,7 +362,9 @@ export function ArticleSchema({
           name: 'Ocarinana',
           logo: {
             '@type': 'ImageObject',
-            url: `${baseUrl}/opengraph-image.webp`,
+            url: `${baseUrl}/logo.png`,
+            width: 512,
+            height: 512,
           },
         },
   };

@@ -4,14 +4,14 @@
   "description": "专业的在线陶笛谱生成器，支持六孔和十二孔数字简谱编辑、陶笛指法图自动匹配",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#000000",
+  "background_color": "#f9f6ef",
+  "theme_color": "#124a4e",
   "orientation": "any",
   "scope": "/",
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "/icon.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
@@ -20,18 +20,18 @@
       "src": "/icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/favicon.ico",
       "sizes": "any",
       "type": "image/x-icon"
-    },
-    {
-      "src": "/opengraph-image.webp",
-      "sizes": "1200x630",
-      "type": "image/webp",
-      "purpose": "any maskable"
     }
   ],
   "categories": ["music", "education", "productivity"],
@@ -45,4 +45,3 @@
     }
   ]
 }
-
