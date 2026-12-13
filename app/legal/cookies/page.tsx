@@ -92,10 +92,11 @@ export default function CookiePolicy() {
               </table>
             </div>
 
-            <h3 className="text-xl font-semibold mt-6 mb-3">2.2 分析/性能 Cookie（可选）</h3>
+            <h3 className="text-xl font-semibold mt-6 mb-3">2.2 分析/性能 Cookie</h3>
             <p>
               这些 Cookie 帮助我们了解访问者如何与网站互动，收集匿名数据以改进网站。
-              <strong>这些 Cookie 需要您的明确同意才会启用。</strong>
+              其中<strong>百度统计默认启用</strong>，用于匿名的访问量与来源统计，您可以通过浏览器设置或隐私模式拒绝；
+              <strong>Google Analytics 仅在您点击「接受所有 Cookie」后启用</strong>。
             </p>
 
             <div className="bg-muted p-4 rounded-lg my-4">
@@ -124,6 +125,9 @@ export default function CookiePolicy() {
                 </tbody>
               </table>
             </div>
+            <p className="text-sm text-muted-foreground">
+              说明：百度统计默认启用以做匿名访问分析；Google Analytics 需在 Cookie 横幅中点击「接受所有 Cookie」后才会加载。两者的统计均不包含可识别个人身份的信息。
+            </p>
 
             <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800 my-4">
               <p className="text-sm">

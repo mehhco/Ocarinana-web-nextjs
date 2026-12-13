@@ -1,48 +1,20 @@
 "use client";
 
 import Script from "next/script";
-import { useState, useEffect } from "react";
 
 interface BaiduAnalyticsProps {
   baiduId: string;
 }
 
 /**
- * 百度统计组件
- * 仅在生产环境、提供了百度统计 ID 且用户同意 Cookie 时加载
+ * 百度统计：面向国内访客的匿名访问统计。
+ *
+ * 不依赖 Cookie 同意横幅：国内访问统计默认开启，用户可通过浏览器设置或隐私模式拒绝。
+ * Google Analytics 仍然只在用户接受 Cookie 后加载，见 google-analytics.tsx。
+ * 两处策略差异已同步到 Cookie 政策文案。
  */
 export function BaiduAnalytics({ baiduId }: BaiduAnalyticsProps) {
-  const [hasConsent, setHasConsent] = useState(false);
-
-  useEffect(() => {
-    // 检查初始同意状态
-    const checkConsent = () => {
-      const consent = localStorage.getItem("cookie-consent");
-      setHasConsent(consent === "accepted");
-    };
-
-    checkConsent();
-
-    // 监听同意状态变化
-    const handleConsentAccepted = () => {
-      setHasConsent(true);
-    };
-
-    const handleConsentRejected = () => {
-      setHasConsent(false);
-    };
-
-    window.addEventListener("cookie-consent-accepted", handleConsentAccepted);
-    window.addEventListener("cookie-consent-rejected", handleConsentRejected);
-
-    return () => {
-      window.removeEventListener("cookie-consent-accepted", handleConsentAccepted);
-      window.removeEventListener("cookie-consent-rejected", handleConsentRejected);
-    };
-  }, []);
-
-  // 不加载的条件
-  if (!baiduId || process.env.NODE_ENV !== "production" || !hasConsent) {
+  if (!baiduId || process.env.NODE_ENV !== "production") {
     return null;
   }
 
@@ -64,4 +36,3 @@ export function BaiduAnalytics({ baiduId }: BaiduAnalyticsProps) {
     />
   );
 }
-

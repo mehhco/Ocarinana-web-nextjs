@@ -59,9 +59,9 @@ export function CookieConsent() {
             <p className="text-sm text-foreground/80">
               {isEnglish ? (
                 <>
-                  🍪 We use cookies to improve your browsing experience, analyze traffic and
-                  personalize content. By clicking Accept you agree to our use of cookies. Learn
-                  more in our{" "}
+                  🍪 We use essential cookies to keep you signed in and remember preferences.
+                  Baidu Analytics is on by default for anonymous visit counting; Google Analytics
+                  loads only after you click “Accept all”. Learn more in our{" "}
                   <Link
                     href="/legal/privacy"
                     className="text-primary underline hover:no-underline"
@@ -79,8 +79,8 @@ export function CookieConsent() {
                 </>
               ) : (
                 <>
-                  🍪 我们使用 Cookie 来改善您的浏览体验、分析网站流量并提供个性化内容。
-                  通过点击"接受"，您同意我们使用 Cookie。
+                  🍪 我们使用必要 Cookie 维持登录与偏好；百度统计默认启用于匿名访问分析，
+                  Google Analytics 仅在您点击「接受所有 Cookie」后加载。
                   了解更多请查看我们的{" "}
                   <Link
                     href="/legal/privacy"
