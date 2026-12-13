@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Check } from "lucide-react";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { CtaStartButton } from "@/components/cta-start-button";
 import { AppNav } from "@/components/app-nav";
@@ -12,6 +13,15 @@ import {
   FAQPageSchema,
 } from "@/components/seo/structured-data";
 import { ImagePreloader, CRITICAL_IMAGES } from "@/components/image-preloader";
+import {
+  absoluteUrl,
+  defaultOpenGraphImage,
+  defaultSocialImageHeight,
+  defaultSocialImageWidth,
+  defaultTwitterImage,
+  siteLogo,
+  siteLogoSize,
+} from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: "Ocarinana - 陶笛谱生成器 | 在线数字简谱编辑工具",
@@ -35,6 +45,21 @@ export const metadata: Metadata = {
       "在线制作六孔或十二孔陶笛数字简谱，自动生成指法图，并导出适合打印与分享的高清图片。",
     type: "website",
     url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+    images: [
+      {
+        url: absoluteUrl(defaultOpenGraphImage),
+        width: defaultSocialImageWidth,
+        height: defaultSocialImageHeight,
+        alt: "Ocarinana 在线陶笛谱生成器",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Ocarinana - 陶笛谱生成器",
+    description:
+      "在线制作六孔或十二孔陶笛数字简谱，自动生成指法图，并导出适合打印与分享的高清图片。",
+    images: [absoluteUrl(defaultTwitterImage)],
   },
   alternates: {
     canonical: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
@@ -85,6 +110,12 @@ const workflow = [
   "录入数字简谱和歌词",
   "检查指法图与行距",
   "导出高清图片",
+];
+
+const practicePoints = [
+  "平板、打印稿和谱架上用的都是同一份谱面",
+  "指法图和音符对齐，练习时不用再翻纸质指法表",
+  "导出的 PNG 适合课堂发纸、贴谱架或分享给同学",
 ];
 
 const scoreLandingLinks = [
@@ -139,7 +170,7 @@ export default function Home() {
       <OrganizationSchema
         name="Ocarinana"
         url={baseUrl}
-        logo={`${baseUrl}/opengraph-image.webp`}
+        logo={{ url: absoluteUrl(siteLogo), width: siteLogoSize, height: siteLogoSize }}
         description="面向陶笛学习、教学和内容创作的在线音乐工具。"
         sameAs={[]}
       />
@@ -290,6 +321,56 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="w-full border-b border-zinc-200 bg-white dark:border-white/10 dark:bg-slate-950">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-16 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:items-center">
+            <div>
+              <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                真实使用场景
+              </p>
+              <h2 className="mt-3 text-2xl font-bold md:text-3xl">
+                写好谱，从屏幕回到桌面
+              </h2>
+              <p className="mt-4 text-sm leading-7 text-zinc-600 dark:text-slate-300">
+                编辑器里排好的谱面和指法图，导出后可以直接放在平板、打印稿或谱架上。练习时不用再打开一整页网页，也不用把纸和屏幕对着找位置。
+              </p>
+              <ul className="mt-6 space-y-3">
+                {practicePoints.map((point) => (
+                  <li
+                    key={point}
+                    className="flex gap-3 text-sm leading-6 text-zinc-700 dark:text-slate-300"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200">
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <figure className="relative">
+              <div
+                aria-hidden="true"
+                className="absolute -inset-4 rounded-[1.75rem] bg-emerald-700/5 blur-xl dark:bg-emerald-300/5"
+              />
+              <div className="relative overflow-hidden rounded-xl border border-zinc-200/80 bg-[#fbf7ec] shadow-[0_24px_60px_rgba(15,23,42,0.14)] dark:border-white/10 dark:bg-slate-900">
+                <Image
+                  src="/images/ocarinana-desk-tablet.webp"
+                  alt="木桌上的蓝色陶笛和一台平板电脑，平板里显示 Ocarinana 的陶笛数字简谱与六孔指法图"
+                  width={1344}
+                  height={756}
+                  sizes="(min-width: 768px) 54vw, 100vw"
+                  loading="lazy"
+                  className="h-auto w-full"
+                />
+              </div>
+              <figcaption className="mt-3 text-xs text-zinc-500 dark:text-slate-400">
+                平板上的谱面与指法图，和编辑器里看到的一致
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
         <section className="w-full border-t border-zinc-200 bg-[#fbfaf6] dark:border-white/10 dark:bg-slate-900">
           <div className="mx-auto w-full max-w-6xl px-5 py-14">
             <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -326,21 +407,45 @@ export default function Home() {
         </section>
 
         <section className="w-full border-b border-zinc-200 bg-white dark:border-white/10 dark:bg-slate-950">
-          <div className="mx-auto w-full max-w-6xl px-5 py-16 text-center">
-            <h2 className="text-2xl font-bold md:text-3xl">
-              准备好开始创作你的第一首乐谱了吗？
-            </h2>
-            <p className="mt-3 text-zinc-600 dark:text-slate-300">
-              直接进入编辑器制作陶笛谱，也可以先查看常见问题。
-            </p>
-            <div className="mt-6 flex items-center justify-center gap-4">
-              <CtaStartButton />
-              <Link
-                href="#faq"
-                className="text-sm text-emerald-800 underline underline-offset-4 dark:text-emerald-200"
-              >
-                FAQ
-              </Link>
+          <div className="mx-auto w-full max-w-6xl px-5 py-16">
+            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-[#fbf7ec] dark:border-white/10 dark:bg-slate-900">
+              <div className="grid md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)]">
+                <div className="px-6 py-10 md:px-10 md:py-12">
+                  <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                    免费开始
+                  </p>
+                  <h2 className="mt-3 max-w-md text-2xl font-bold md:text-3xl">
+                    准备好开始创作你的第一首乐谱了吗？
+                  </h2>
+                  <p className="mt-3 max-w-md text-sm leading-7 text-zinc-600 dark:text-slate-300">
+                    直接进入编辑器制作陶笛谱，也可以先查看常见问题。
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center gap-4">
+                    <CtaStartButton />
+                    <Link
+                      href="#faq"
+                      className="text-sm text-emerald-800 underline underline-offset-4 dark:text-emerald-200"
+                    >
+                      FAQ
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="relative min-h-[240px] md:min-h-[340px]">
+                  <Image
+                    src="/images/ocarina-player-outdoor.webp"
+                    alt="插画：一位坐在草地上吹陶笛的人，音符与乐谱线条从陶笛飘向天空"
+                    fill
+                    sizes="(min-width: 768px) 46vw, 100vw"
+                    loading="lazy"
+                    className="object-cover object-[64%_center]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-[linear-gradient(180deg,rgba(251,247,236,0.95)_0%,rgba(251,247,236,0)_32%)] md:bg-[linear-gradient(90deg,rgba(251,247,236,0.96)_0%,rgba(251,247,236,0)_28%)] dark:bg-[linear-gradient(180deg,rgba(15,23,42,0.9)_0%,rgba(15,23,42,0)_32%)] dark:md:bg-[linear-gradient(90deg,rgba(15,23,42,0.92)_0%,rgba(15,23,42,0)_28%)]"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </section>

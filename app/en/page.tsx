@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Music2, Printer, Sparkles } from "lucide-react";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
@@ -117,34 +118,56 @@ export default function EnglishHomePage() {
         </header>
 
         <section className="mx-auto w-full max-w-6xl px-5 py-14 md:py-20">
-          <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-            Ocarina sheet music · 6-hole &amp; 12-hole
-          </p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
-            Write ocarina sheet music in your browser
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-8 text-zinc-700 md:text-lg dark:text-zinc-200">
-            Ocarinana turns numbered notation into a readable score with matching fingering
-            diagrams. Pick 6-hole or 12-hole, choose C, F or G, type the melody, then export a
-            print-ready PNG.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Button asChild className="h-11 bg-emerald-700 px-5 text-white hover:bg-emerald-800">
-              <Link href="/en/editor">
-                Start a score
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="h-11 px-5">
-              <Link href="/en/ocarina-fingering-chart">
-                Browse fingering charts
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </Button>
+          <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,0.82fr)] md:items-center">
+            <div>
+              <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                Ocarina sheet music · 6-hole &amp; 12-hole
+              </p>
+              <h1 className="mt-3 max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
+                Write ocarina sheet music in your browser
+              </h1>
+              <p className="mt-5 max-w-2xl text-base leading-8 text-zinc-700 md:text-lg dark:text-zinc-200">
+                Ocarinana turns numbered notation into a readable score with matching fingering
+                diagrams. Pick 6-hole or 12-hole, choose C, F or G, type the melody, then export a
+                print-ready PNG.
+              </p>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                <Button asChild className="h-11 bg-emerald-700 px-5 text-white hover:bg-emerald-800">
+                  <Link href="/en/editor">
+                    Start a score
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="h-11 px-5">
+                  <Link href="/en/ocarina-fingering-chart">
+                    Browse fingering charts
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              </div>
+              <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
+                No install. Free to start. The editor interface is in English on this site.
+              </p>
+            </div>
+
+            <figure className="relative">
+              <div className="relative overflow-hidden rounded-xl border border-emerald-900/10 bg-[#fbf7ec] shadow-[0_24px_60px_rgba(15,23,42,0.14)] dark:border-white/10 dark:bg-[#0f1711]">
+                <Image
+                  src="/images/ocarinana-desk-tablet.webp"
+                  alt="A blue ocarina and a tablet on a wooden desk; the tablet shows Ocarinana sheet music with fingering diagrams"
+                  width={1344}
+                  height={756}
+                  sizes="(min-width: 768px) 44vw, 100vw"
+                  priority
+                  className="h-auto w-full"
+                />
+              </div>
+              <figcaption className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                A score and its fingering diagrams on a tablet, next to the ocarina it was written
+                for.
+              </figcaption>
+            </figure>
           </div>
-          <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-            No install. Free to start. The editor interface is in English on this site.
-          </p>
         </section>
 
         <section className="border-y border-zinc-200 bg-white dark:border-white/10 dark:bg-[#0f1711]">
@@ -200,6 +223,54 @@ export default function EnglishHomePage() {
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
             </Button>
+          </div>
+        </section>
+
+        <section className="mx-auto w-full max-w-6xl px-5 py-12">
+          <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-[#fbf7ec] dark:border-white/10 dark:bg-[#0f1711]">
+            <div className="grid md:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)]">
+              <div className="px-6 py-10 md:px-10 md:py-12">
+                <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                  Free to start
+                </p>
+                <h2 className="mt-3 max-w-md text-2xl font-bold md:text-3xl">
+                  Ready to write your first ocarina score?
+                </h2>
+                <p className="mt-3 max-w-md text-sm leading-7 text-zinc-600 dark:text-zinc-300">
+                  Open the editor and try a short phrase. No install, and no account needed to
+                  start.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-4">
+                  <Button asChild className="h-11 bg-emerald-700 px-5 text-white hover:bg-emerald-800">
+                    <Link href="/en/editor">
+                      Open editor
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <Link
+                    href="/scores"
+                    className="text-sm text-emerald-800 underline underline-offset-4 dark:text-emerald-200"
+                  >
+                    Browse the score library
+                  </Link>
+                </div>
+              </div>
+
+              <div className="relative min-h-[240px] md:min-h-[340px]">
+                <Image
+                  src="/images/ocarina-player-outdoor.webp"
+                  alt="Illustration of a person sitting on a hillside playing an ocarina, with music notes drifting into the sky"
+                  fill
+                  sizes="(min-width: 768px) 46vw, 100vw"
+                  loading="lazy"
+                  className="object-cover object-[64%_center]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[linear-gradient(180deg,rgba(251,247,236,0.95)_0%,rgba(251,247,236,0)_32%)] md:bg-[linear-gradient(90deg,rgba(251,247,236,0.96)_0%,rgba(251,247,236,0)_28%)] dark:bg-[linear-gradient(180deg,rgba(15,23,42,0.9)_0%,rgba(15,23,42,0)_32%)] dark:md:bg-[linear-gradient(90deg,rgba(15,23,42,0.92)_0%,rgba(15,23,42,0)_28%)]"
+                />
+              </div>
+            </div>
           </div>
         </section>
 
