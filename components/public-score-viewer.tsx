@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Pause, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EyeIcon, EyeOffIcon, ImageIcon } from "@/components/ui/icons";
 import { ScoreCanvas } from "@/components/editor/core/ScoreCanvas";
@@ -9,6 +10,7 @@ import { useScoreStore } from "@/components/editor/hooks/useScoreStore";
 import { useScoreDisplayScale } from "@/components/editor/hooks/useScoreDisplayScale";
 import { exportAsImage } from "@/components/editor/lib/exportUtils";
 import { sendGAEvent } from "@/components/analytics/google-analytics";
+import { useScorePlayback } from "@/lib/audio/useScorePlayback";
 import { showError, showSuccess, showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { ScoreDocument } from "@/lib/editor/types";
@@ -99,6 +101,13 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
   const exportRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [displayScale, setDisplayScale] = useScoreDisplayScale();
+  const [previewPosition, setPreviewPosition] = useState<{
+    measureIndex: number;
+    noteIndex: number;
+  } | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
+  const playback = useScorePlayback(document);
+  const { previewNote } = playback;
   const [viewerDisplay, setViewerDisplay] = useState<ViewerDisplayPreferences>(() =>
     getPresetViewerDisplayPreferences(document, displayPreset) ??
     getDefaultViewerDisplayPreferences(document)
@@ -137,6 +146,48 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
       showFingering: !viewerDisplay.showFingering,
     });
   }, [updateViewerDisplay, viewerDisplay]);
+
+  useEffect(
+    () => () => {
+      if (previewTimerRef.current) {
+        window.clearTimeout(previewTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const handleNotePreview = useCallback(
+    (measureIndex: number, noteIndex: number) => {
+      const element = document.measures?.[measureIndex]?.elements?.[noteIndex];
+
+      if (!element || element.type !== "note") return;
+
+      previewNote(
+        element.value,
+        Boolean(element.hasHighDot),
+        Boolean(element.hasLowDot)
+      );
+      setPreviewPosition({ measureIndex, noteIndex });
+
+      if (previewTimerRef.current) {
+        window.clearTimeout(previewTimerRef.current);
+      }
+
+      previewTimerRef.current = window.setTimeout(() => {
+        setPreviewPosition(null);
+      }, 400);
+    },
+    [document.measures, previewNote]
+  );
+
+  const activePlayingPosition =
+    playback.status === "playing" ? playback.position : previewPosition;
+  const playButtonLabel =
+    playback.status === "playing"
+      ? "暂停"
+      : playback.status === "paused"
+        ? "继续"
+        : "播放";
 
   const handleExport = useCallback(async () => {
     if (isExporting) return;
@@ -193,6 +244,54 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/[0.045]">
         <div className="flex flex-wrap items-center gap-2">
+          {playback.canPlay && (
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                onClick={playback.toggle}
+                aria-label={playButtonLabel}
+                className="h-8 bg-emerald-700 px-2.5 text-white hover:bg-emerald-800"
+              >
+                {playback.status === "playing" ? (
+                  <Pause className="h-4 w-4" />
+                ) : (
+                  <Play className="h-4 w-4" />
+                )}
+                {playButtonLabel}
+              </Button>
+              {playback.status !== "idle" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={playback.stop}
+                  aria-label="停止播放并回到开头"
+                  title="停止播放并回到开头"
+                  className="h-8 px-2.5"
+                >
+                  <Square className="h-3.5 w-3.5" />
+                  停止
+                </Button>
+              )}
+              <select
+                aria-label="播放速度"
+                title="播放速度"
+                value={playback.speed}
+                onChange={(event) => playback.setSpeed(Number(event.target.value))}
+                className="h-8 rounded-md border border-slate-300 bg-white px-1.5 text-xs font-medium text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-white/15 dark:bg-white/10 dark:text-slate-200"
+              >
+                {[0.5, 0.75, 1, 1.25, 1.5].map((value) => (
+                  <option key={value} value={value}>
+                    {value}×
+                  </option>
+                ))}
+              </select>
+              <span className="hidden text-[11px] text-slate-400 sm:inline dark:text-slate-500">
+                点音符可试听
+              </span>
+            </div>
+          )}
           {displayPreset !== "native" && (
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200">
               {displayPreset === "teaching" ? "教学版" : "演奏版"}
@@ -248,6 +347,8 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
             displayScale={displayScale}
             showLyricsOverride={viewerDisplay.showLyrics}
             showFingeringOverride={viewerDisplay.showFingering}
+            playingPosition={activePlayingPosition}
+            onNotePreview={handleNotePreview}
           />
         </div>
       </div>

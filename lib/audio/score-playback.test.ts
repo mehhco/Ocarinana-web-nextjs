@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ScoreDocument } from '../editor/types';
+import {
+  buildScorePlaybackTimeline,
+  getDurationBeats,
+  getNoteFrequency,
+  getNoteMidi,
+  getFingeringNoteFrequency,
+  normalizeKeySignature,
+  normalizeTempo,
+} from './score-playback.ts';
+
+function makeDocument(overrides: Partial<ScoreDocument> = {}): Partial<ScoreDocument> {
+  return {
+    measures: [
+      {
+        id: 'm1',
+        elements: [
+          { id: 'n1', type: 'note', value: '1', duration: '1/4' },
+          { id: 'n2', type: 'note', value: '2', duration: '1/4' },
+          { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+          { id: 'r1', type: 'rest', value: '0', duration: '1/4' },
+        ],
+      },
+      {
+        id: 'm2',
+        elements: [
+          { id: 'n3', type: 'note', value: '3', duration: '1/2' },
+          { id: 'n4', type: 'note', value: '4', duration: '1/4' },
+          { id: 'n5', type: 'note', value: '5', duration: '1/4' },
+        ],
+      },
+    ],
+    sections: [],
+    playbackOrder: [],
+    settings: {
+      instrumentType: '12-hole',
+      keySignature: 'C',
+      timeSignature: '4/4',
+      tempo: 120,
+      showTempo: true,
+      skin: 'white',
+      showLyrics: false,
+      showFingering: true,
+    },
+    ...overrides,
+  } as unknown as Partial<ScoreDocument>;
+}
+
+test('时值换算：四分音符为一拍，附点乘 1.5', () => {
+  assert.equal(getDurationBeats('1/4'), 1);
+  assert.equal(getDurationBeats('1/2'), 2);
+  assert.equal(getDurationBeats('1'), 4);
+  assert.equal(getDurationBeats('1/8'), 0.5);
+  assert.equal(getDurationBeats('1/4', true), 1.5);
+  assert.equal(getDurationBeats(undefined), 1);
+});
+
+test('音高换算：1=C/F/G 与高低音点', () => {
+  assert.equal(getNoteMidi('1', false, false, 'C'), 72);
+  assert.equal(getNoteMidi('1', true, false, 'C'), 84);
+  assert.equal(getNoteMidi('6', false, true, 'C'), 69);
+  assert.equal(getNoteMidi('1', false, false, 'F'), 77);
+  assert.equal(getNoteMidi('1', false, false, 'G'), 79);
+  assert.equal(getNoteMidi('b7', false, false, 'C'), 82);
+  assert.equal(getNoteMidi('#6', false, false, 'C'), 82);
+
+  assert.ok(Math.abs(getNoteFrequency('1', false, false, 'C') - 523.2511) < 0.01);
+  assert.ok(Math.abs(getNoteFrequency('6', false, true, 'C') - 440) < 0.01);
+  assert.ok(Math.abs(getNoteFrequency('1', false, false, 'G') - 783.9909) < 0.01);
+});
+
+test('指法表的音名换算与谱面一致', () => {
+  assert.ok(Math.abs(getFingeringNoteFrequency('1', 'basic', 'C') - 523.2511) < 0.01);
+  assert.ok(Math.abs(getFingeringNoteFrequency('6', 'low', 'C') - 440) < 0.01);
+  assert.ok(Math.abs(getFingeringNoteFrequency('1', 'high', 'C') - 1046.5023) < 0.01);
+});
+
+test('设置值兜底：非法调号回落到 C，速度限制在 40–240', () => {
+  assert.equal(normalizeKeySignature('D'), 'C');
+  assert.equal(normalizeKeySignature('G'), 'G');
+  assert.equal(normalizeTempo(undefined), 120);
+  assert.equal(normalizeTempo(20), 40);
+  assert.equal(normalizeTempo(999), 240);
+});
+
+test('时间线：休止符占时间，增时线并入前一个音', () => {
+  const timeline = buildScorePlaybackTimeline(makeDocument());
+
+  assert.equal(timeline.totalBeats, 8);
+  assert.deepEqual(
+    timeline.steps.map((step) => [step.type, step.value ?? '-', step.startBeat, step.durationBeat]),
+    [
+      ['note', '1', 0, 1],
+      ['note', '2', 1, 2],
+      ['rest', '-', 3, 1],
+      ['note', '3', 4, 2],
+      ['note', '4', 6, 1],
+      ['note', '5', 7, 1],
+    ]
+  );
+  assert.equal(timeline.tempo, 120);
+});
+
+test('按段落播放顺序展开（A-B-A）', () => {
+  const withMeasureStart = makeDocument({
+    measures: [
+      {
+        id: 'm1',
+        elements: [
+          { id: 'a1', type: 'note', value: '1', duration: '1/4' },
+          { id: 'a2', type: 'note', value: '2', duration: '1/4' },
+        ],
+      },
+      {
+        id: 'm2',
+        elements: [{ id: 'b1', type: 'note', value: '3', duration: '1/4' }],
+      },
+    ],
+    sections: [
+      { id: 'sA', label: 'A', anchor: { measureId: 'm1', beforeElementId: 'a1' } },
+      { id: 'sB', label: 'B', anchor: { measureId: 'm2', beforeElementId: 'b1' } },
+    ],
+    playbackOrder: ['sA', 'sB', 'sA'],
+  });
+
+  const timeline = buildScorePlaybackTimeline(withMeasureStart);
+
+  assert.deepEqual(
+    timeline.steps.map((step) => step.value),
+    ['1', '2', '3', '1', '2']
+  );
+  assert.equal(timeline.totalBeats, 5);
+});
+
+test('段落锚点为空元素表示小节末尾，从下一小节开始算该段', () => {
+  const document = makeDocument({
+    measures: [
+      {
+        id: 'm1',
+        elements: [{ id: 'x1', type: 'note', value: '1', duration: '1/4' }],
+      },
+      {
+        id: 'm2',
+        elements: [{ id: 'x2', type: 'note', value: '2', duration: '1/4' }],
+      },
+      {
+        id: 'm3',
+        elements: [{ id: 'x3', type: 'note', value: '3', duration: '1/4' }],
+      },
+    ],
+    sections: [
+      { id: 's1', label: 'A', anchor: { measureId: 'm1', beforeElementId: null } },
+      { id: 's2', label: 'B', anchor: { measureId: 'm3', beforeElementId: 'x3' } },
+    ],
+    playbackOrder: ['s1', 's2'],
+  });
+
+  const timeline = buildScorePlaybackTimeline(document);
+
+  assert.deepEqual(
+    timeline.steps.map((step) => step.value),
+    ['2', '3']
+  );
+});
+
+test('空谱面返回空时间线，不抛错', () => {
+  assert.deepEqual(buildScorePlaybackTimeline(null), {
+    steps: [],
+    totalBeats: 0,
+    tempo: 120,
+  });
+  assert.deepEqual(buildScorePlaybackTimeline({}).steps, []);
+});

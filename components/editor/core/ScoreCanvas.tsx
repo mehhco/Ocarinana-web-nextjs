@@ -37,6 +37,10 @@ interface ScoreCanvasProps {
   displayScale?: number;
   showLyricsOverride?: boolean;
   showFingeringOverride?: boolean;
+  /** 当前正在播放/试听的元素位置，用于谱面高亮 */
+  playingPosition?: { measureIndex: number; noteIndex: number } | null;
+  /** 点击音符时触发（用于试听） */
+  onNotePreview?: (measureIndex: number, noteIndex: number) => void;
 }
 
 function createScoreScaleStyle(displayScale: number): CSSProperties {
@@ -463,6 +467,7 @@ interface NoteElementProps {
   measureIndex: number;
   noteIndex: number;
   isSelected: boolean;
+  isPlaying?: boolean;
   isBeamPreview: boolean;
   instrumentType: InstrumentType;
   keySignature: KeySignature;
@@ -491,6 +496,7 @@ const NoteElementComponent = memo(function NoteElementComponent({
   measureIndex,
   noteIndex,
   isSelected,
+  isPlaying = false,
   isBeamPreview,
   instrumentType,
   keySignature,
@@ -527,15 +533,17 @@ const NoteElementComponent = memo(function NoteElementComponent({
       <div
         className={cn(
           'score-element-hit relative flex w-[var(--score-note-width)] cursor-pointer flex-col items-center py-[var(--score-element-py)] transition-all',
-          isInsertTarget
-            ? 'relative rounded-md bg-emerald-50 ring-2 ring-emerald-500 after:absolute after:-right-1 after:top-1 after:h-[calc(100%-0.5rem)] after:w-0.5 after:rounded-full after:bg-emerald-500'
-            : isBeamStart || isBeamPreview
-            ? 'rounded-md bg-amber-50 ring-2 ring-amber-500'
-            : isTieStart || isTiePreview
-              ? 'rounded-md bg-sky-50 ring-2 ring-sky-500'
-            : isSelected
-              ? 'rounded-md bg-indigo-50 ring-2 ring-indigo-500'
-              : 'hover:bg-slate-50'
+          isPlaying
+            ? 'rounded-md bg-emerald-50 ring-2 ring-emerald-500'
+            : isInsertTarget
+              ? 'relative rounded-md bg-emerald-50 ring-2 ring-emerald-500 after:absolute after:-right-1 after:top-1 after:h-[calc(100%-0.5rem)] after:w-0.5 after:rounded-full after:bg-emerald-500'
+              : isBeamStart || isBeamPreview
+              ? 'rounded-md bg-amber-50 ring-2 ring-amber-500'
+              : isTieStart || isTiePreview
+                ? 'rounded-md bg-sky-50 ring-2 ring-sky-500'
+              : isSelected
+                ? 'rounded-md bg-indigo-50 ring-2 ring-indigo-500'
+                : 'hover:bg-slate-50'
         )}
         onClick={onClick}
       >
@@ -741,6 +749,8 @@ interface MeasureProps {
   sections: ScoreSection[];
   measureIndex: number;
   selectedNoteIndex: number | null;
+  playingNoteIndex?: number | null;
+  onNotePreview?: (noteIndex: number) => void;
   instrumentType: InstrumentType;
   keySignature: KeySignature;
   showFingering: boolean;
@@ -789,6 +799,8 @@ const MeasureComponent = memo(function MeasureComponent({
   measure,
   measureIndex,
   selectedNoteIndex,
+  playingNoteIndex = null,
+  onNotePreview,
   instrumentType,
   keySignature,
   showFingering,
@@ -888,6 +900,7 @@ const MeasureComponent = memo(function MeasureComponent({
             measureIndex={measureIndex}
             noteIndex={noteIndex}
             isSelected={selectedNoteIndex === noteIndex}
+            isPlaying={playingNoteIndex === noteIndex}
             isBeamPreview={
               !!(
                 isBeamMode &&
@@ -956,7 +969,13 @@ const MeasureComponent = memo(function MeasureComponent({
                 })
                 : undefined
             }
-              onClick={() => onSelectNote(noteIndex)}
+              onClick={() => {
+                if (element.type === "note") {
+                  onNotePreview?.(noteIndex);
+                }
+
+                onSelectNote(noteIndex);
+              }}
             />
           </div>
         );
@@ -972,6 +991,8 @@ export function ScoreCanvas({
   displayScale = 100,
   showLyricsOverride,
   showFingeringOverride,
+  playingPosition = null,
+  onNotePreview,
 }: ScoreCanvasProps) {
   const scoreDoc = useScoreStore((state) => state.document);
   const selectedMeasureIndex = useScoreStore((state) => state.selectedMeasureIndex);
@@ -1554,6 +1575,16 @@ export function ScoreCanvas({
                     sections={sectionsByMeasureId.get(measure.id) ?? []}
                     measureIndex={measureIndex}
                     selectedNoteIndex={isSelected ? selectedNoteIndex : null}
+                    playingNoteIndex={
+                      playingPosition?.measureIndex === measureIndex
+                        ? playingPosition.noteIndex
+                        : null
+                    }
+                    onNotePreview={
+                      onNotePreview
+                        ? (noteIndex) => onNotePreview(measureIndex, noteIndex)
+                        : undefined
+                    }
                     instrumentType={scoreDoc.settings.instrumentType}
                     keySignature={scoreDoc.settings.keySignature}
                     showFingering={showFingering}

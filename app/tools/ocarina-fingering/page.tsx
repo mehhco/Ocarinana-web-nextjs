@@ -6,6 +6,7 @@ import { AppNav } from "@/components/app-nav";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { BreadcrumbSchema, FAQPageSchema } from "@/components/seo/structured-data";
 import { PrintFingeringButton } from "@/components/tools/print-fingering-button";
+import { FingeringSoundButton } from "@/components/tools/fingering-sound-button";
 import { JianpuNote } from "@/components/jianpu-note";
 import { Button } from "@/components/ui/button";
 import {
@@ -107,10 +108,13 @@ function ChartSection({ chart }: { chart: OcarinaFingeringChart }) {
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-5 print:gap-2">
         {chart.notes.map((note) => (
-          <figure
+          <FingeringSoundButton
             key={note.key}
-            data-fingering-card
-            className="break-inside-avoid rounded-lg border border-zinc-200 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] print:p-1 print:shadow-none"
+            degree={note.degree}
+            register={note.register}
+            keySignature={chart.keySignature}
+            ariaLabel={`试听 ${note.solfege}（${note.label}）`}
+            className="group break-inside-avoid rounded-lg border border-zinc-200 bg-white p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 print:p-1 print:shadow-none"
           >
             <Image
               src={note.image}
@@ -122,15 +126,15 @@ function ChartSection({ chart }: { chart: OcarinaFingeringChart }) {
               decoding="async"
               className="h-auto w-full"
             />
-            <figcaption className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-dashed border-zinc-200 pt-1.5">
+            <span className="mt-1.5 flex items-baseline justify-between gap-2 border-t border-dashed border-zinc-200 pt-1.5">
               <JianpuNote
                 degree={note.degree}
                 octave={note.register}
                 className="text-base font-semibold text-zinc-900"
               />
               <span className="truncate text-[11px] text-zinc-500">{note.solfege}</span>
-            </figcaption>
-          </figure>
+            </span>
+          </FingeringSoundButton>
         ))}
       </div>
     </div>
@@ -166,12 +170,13 @@ export default function OcarinaFingeringPage() {
             陶笛指法表：六孔与十二孔，C / F / G 调一页查完
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-zinc-700 md:text-lg dark:text-zinc-200">
-            下表列出编辑器实际使用的指法图，按音高从低到高排列，每个音级都标注唱名。练琴时查音、打印出来贴在谱架上、或者对照课堂讲义，都比翻图片更方便。
+            下表列出编辑器实际使用的指法图，按音高从低到高排列，每个音级都标注唱名。练琴时查音、打印出来贴在谱架上、或者对照课堂讲义，都比翻图片更方便。现在点击任意指法卡可以直接试听音高。
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-zinc-600 dark:text-zinc-300">
             <span>共 {totalFingering} 张指法图</span>
             <span>含低音与高音区</span>
             <span>可直接打印</span>
+            <span>点击卡片试听</span>
           </div>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center print:hidden">
             <PrintFingeringButton />
