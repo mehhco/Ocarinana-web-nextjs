@@ -180,6 +180,9 @@ export default function OcarinaFingeringPage() {
           </div>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center print:hidden">
             <PrintFingeringButton />
+            <Button asChild variant="outline" className="h-11 px-5">
+              <Link href="/tools/ocarina-range-checker">音域检测器</Link>
+            </Button>
             <Button asChild className="h-11 bg-emerald-700 px-5 text-white hover:bg-emerald-800">
               <Link href="/editor">
                 边查边制谱

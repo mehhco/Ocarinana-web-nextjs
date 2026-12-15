@@ -434,12 +434,22 @@ export function PublicScoreDetail({
         )}
 
         <section className="rounded-2xl border border-zinc-200 bg-card p-5 dark:border-white/10 md:p-6">
-          <h2 className="text-lg font-bold text-zinc-950 dark:text-white">
-            六孔还是十二孔？
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-slate-300">
-            同一个调号下，两套指法的音域覆盖不同。下面按这首谱的实际音符计算，不是通用说法。
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-zinc-950 dark:text-white">
+                六孔还是十二孔？
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-slate-300">
+                同一个调号下，两套指法的音域覆盖不同。下面按这首谱的实际音符计算，不是通用说法。
+              </p>
+            </div>
+            <Link
+              href="/tools/ocarina-range-checker"
+              className="shrink-0 text-sm font-medium text-emerald-800 underline-offset-4 hover:underline dark:text-emerald-300"
+            >
+              查其他歌的音域 →
+            </Link>
+          </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {(
               [

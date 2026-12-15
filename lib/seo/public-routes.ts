@@ -14,6 +14,7 @@ export interface PublicRoute {
 const siteLastModified = new Date('2026-05-13');
 const classroomLastModified = new Date('2026-10-30');
 const toolsLastModified = new Date('2026-11-03');
+const rangeCheckerLastModified = new Date('2026-12-15');
 const landingLastModified = new Date('2026-11-03');
 const legalLastModified = new Date('2025-10-12');
 
@@ -67,6 +68,12 @@ export const publicStaticRoutes: PublicRoute[] = [
     lastModified: toolsLastModified,
     changeFrequency: 'monthly',
     priority: 0.82,
+  },
+  {
+    path: '/tools/ocarina-range-checker',
+    lastModified: rangeCheckerLastModified,
+    changeFrequency: 'weekly',
+    priority: 0.8,
   },
   {
     path: '/shop',
