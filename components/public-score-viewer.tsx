@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import type { ScoreDocument } from "@/lib/editor/types";
 
 const PUBLIC_SCORE_VIEWER_DISPLAY_STORAGE_KEY = "ocarinana.publicScore.viewerDisplay";
+const PLAYBACK_SPEED_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 
 export type ViewerDisplayPreset = "native" | "teaching" | "performance";
 
@@ -274,21 +275,46 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
                   停止
                 </Button>
               )}
-              <select
-                aria-label="播放速度"
-                title="播放速度"
-                value={playback.speed}
-                onChange={(event) => playback.setSpeed(Number(event.target.value))}
-                className="h-8 rounded-md border border-slate-300 bg-white px-1.5 text-xs font-medium text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-white/15 dark:bg-white/10 dark:text-slate-200"
+              <label className="flex items-center gap-1">
+                <span className="hidden text-[11px] text-slate-400 sm:inline dark:text-slate-500">
+                  速度
+                </span>
+                <select
+                  aria-label="播放速度"
+                  title="1× 表示谱面速度；可在这里调快或调慢"
+                  value={playback.speed}
+                  onChange={(event) => playback.setSpeed(Number(event.target.value))}
+                  className="h-8 rounded-md border border-slate-300 bg-white px-1.5 text-xs font-medium text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-white/15 dark:bg-white/10 dark:text-slate-200"
+                >
+                  {PLAYBACK_SPEED_OPTIONS.map((value) => (
+                    <option key={value} value={value}>
+                      {value}× · {Math.round(playback.tempo * value)} BPM
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-pressed={playback.voiceMode === "solfege"}
+                onClick={() =>
+                  playback.setVoiceMode(
+                    playback.voiceMode === "solfege" ? "tone" : "solfege"
+                  )
+                }
+                title="用 AI 唱名（Qixuan / 绮萱童声）唱出每个音（比陶笛低八度）"
+                className={cn(
+                  "h-8 px-2.5",
+                  playback.voiceMode === "solfege"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200"
+                    : "text-slate-500 dark:text-slate-300"
+                )}
               >
-                {[0.5, 0.75, 1, 1.25, 1.5].map((value) => (
-                  <option key={value} value={value}>
-                    {value}×
-                  </option>
-                ))}
-              </select>
+                唱名
+              </Button>
               <span className="hidden text-[11px] text-slate-400 sm:inline dark:text-slate-500">
-                点音符可试听
+                {playback.voiceMode === "solfege" ? "点音符听 AI 唱名" : "点音符可试听"}
               </span>
             </div>
           )}

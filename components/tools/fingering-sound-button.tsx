@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { playFingeringNotePreview } from "@/lib/audio/ocarina-audio";
+import { readVoiceModePreference } from "@/lib/audio/voice-mode-preference";
+import { loadSolfegeSamples } from "@/lib/audio/solfege-samples";
 import type { FingeringRegister } from "@/lib/tools/fingering-chart";
 import type { KeySignature } from "@/lib/editor/types";
 
@@ -32,7 +34,15 @@ export function FingeringSoundButton({
       data-fingering-card
       aria-label={ariaLabel}
       title="点击试听"
-      onClick={() => playFingeringNotePreview(degree, register, keySignature)}
+      onClick={() => {
+        const voiceMode = readVoiceModePreference();
+
+        if (voiceMode === "solfege") {
+          void loadSolfegeSamples();
+        }
+
+        playFingeringNotePreview(degree, register, keySignature, 0.5, voiceMode);
+      }}
       className={className}
     >
       {children}

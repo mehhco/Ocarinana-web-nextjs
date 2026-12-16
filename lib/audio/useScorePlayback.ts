@@ -12,6 +12,12 @@ import {
   startScorePlayback,
   type PlaybackHandle,
 } from './ocarina-audio';
+import type { PlaybackVoiceMode } from './solfege';
+import {
+  readVoiceModePreference,
+  writeVoiceModePreference,
+} from './voice-mode-preference';
+import { loadSolfegeSamples } from './solfege-samples';
 
 export type PlaybackStatus = 'idle' | 'playing' | 'paused';
 
@@ -26,9 +32,26 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [speed, setSpeedState] = useState(1);
   const [position, setPosition] = useState<PlaybackPosition | null>(null);
+  const [voiceMode, setVoiceModeState] = useState<PlaybackVoiceMode>('tone');
   const handleRef = useRef<PlaybackHandle | null>(null);
+  const previousVoiceModeRef = useRef<PlaybackVoiceMode>('tone');
 
   const canPlay = timeline.steps.some((step) => step.type === 'note');
+
+  useEffect(() => {
+    setVoiceModeState(readVoiceModePreference());
+  }, []);
+
+  useEffect(() => {
+    if (voiceMode === 'solfege') {
+      void loadSolfegeSamples();
+    }
+  }, [voiceMode]);
+
+  const setVoiceMode = useCallback((next: PlaybackVoiceMode) => {
+    setVoiceModeState(next);
+    writeVoiceModePreference(next);
+  }, []);
 
   const disposeHandle = useCallback(() => {
     handleRef.current?.stop();
@@ -42,13 +65,14 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
   }, [disposeHandle]);
 
   const start = useCallback(
-    (fromBeat: number, nextSpeed: number) => {
+    (fromBeat: number, nextSpeed: number, nextVoiceMode: PlaybackVoiceMode) => {
       disposeHandle();
 
       const handle = startScorePlayback({
         timeline,
         fromBeat,
         speed: nextSpeed,
+        voiceMode: nextVoiceMode,
         onStep: (stepIndex) => {
           const step = timeline.steps[stepIndex];
 
@@ -90,11 +114,29 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
     []
   );
 
+  useEffect(() => {
+    if (previousVoiceModeRef.current === voiceMode) return;
+
+    previousVoiceModeRef.current = voiceMode;
+
+    if (status === 'playing' && handleRef.current) {
+      const currentStepIndex = handleRef.current.getCurrentStepIndex();
+      const currentStep = timeline.steps[currentStepIndex];
+
+      start(currentStep?.startBeat ?? 0, speed, voiceMode);
+      return;
+    }
+
+    if (status === 'paused') {
+      resetPlayback();
+    }
+  }, [voiceMode, status, speed, timeline.steps, start, resetPlayback]);
+
   const play = useCallback(() => {
     if (!canPlay) return;
 
-    start(0, speed);
-  }, [canPlay, speed, start]);
+    start(0, speed, voiceMode);
+  }, [canPlay, speed, start, voiceMode]);
 
   const pause = useCallback(() => {
     handleRef.current?.pause();
@@ -131,7 +173,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
         const currentStep = timeline.steps[currentStepIndex];
         const fromBeat = currentStep?.startBeat ?? 0;
 
-        start(fromBeat, clamped);
+        start(fromBeat, clamped, voiceMode);
         return;
       }
 
@@ -139,28 +181,38 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
         resetPlayback();
       }
     },
-    [resetPlayback, start, status, timeline.steps]
+    [resetPlayback, start, status, timeline.steps, voiceMode]
   );
 
   const previewNote = useCallback(
     (value: string, hasHighDot: boolean, hasLowDot: boolean, durationSeconds?: number) => {
-      playNotePreview(value, hasHighDot, hasLowDot, keySignature, durationSeconds);
+      playNotePreview(
+        value,
+        hasHighDot,
+        hasLowDot,
+        keySignature,
+        durationSeconds ?? (voiceMode === 'solfege' ? 0.6 : undefined),
+        voiceMode
+      );
     },
-    [keySignature]
+    [keySignature, voiceMode]
   );
 
   return {
     status,
     speed,
     position,
+    voiceMode,
     canPlay,
     totalBeats: timeline.totalBeats,
+    tempo: timeline.tempo,
     play,
     pause,
     resume,
     toggle,
     stop: resetPlayback,
     setSpeed,
+    setVoiceMode,
     previewNote,
   };
 }

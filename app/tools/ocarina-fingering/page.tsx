@@ -3,10 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Music2 } from "lucide-react";
 import { AppNav } from "@/components/app-nav";
+import { SolfegeAudioCredit } from "@/components/audio-credit";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { BreadcrumbSchema, FAQPageSchema } from "@/components/seo/structured-data";
 import { PrintFingeringButton } from "@/components/tools/print-fingering-button";
 import { FingeringSoundButton } from "@/components/tools/fingering-sound-button";
+import { FingeringVoiceModeToggle } from "@/components/tools/fingering-voice-mode-toggle";
 import { JianpuNote } from "@/components/jianpu-note";
 import { Button } from "@/components/ui/button";
 import {
@@ -170,7 +172,7 @@ export default function OcarinaFingeringPage() {
             陶笛指法表：六孔与十二孔，C / F / G 调一页查完
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-zinc-700 md:text-lg dark:text-zinc-200">
-            下表列出编辑器实际使用的指法图，按音高从低到高排列，每个音级都标注唱名。练琴时查音、打印出来贴在谱架上、或者对照课堂讲义，都比翻图片更方便。现在点击任意指法卡可以直接试听音高。
+            下表列出编辑器实际使用的指法图，按音高从低到高排列，每个音级都标注唱名。练琴时查音、打印出来贴在谱架上、或者对照课堂讲义，都比翻图片更方便。现在点击任意指法卡可以直接试听音高，也可以切换成 AI 唱名模式（do re mi）。
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-zinc-600 dark:text-zinc-300">
             <span>共 {totalFingering} 张指法图</span>
@@ -180,6 +182,7 @@ export default function OcarinaFingeringPage() {
           </div>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center print:hidden">
             <PrintFingeringButton />
+            <FingeringVoiceModeToggle />
             <Button asChild variant="outline" className="h-11 px-5">
               <Link href="/tools/ocarina-range-checker">音域检测器</Link>
             </Button>
@@ -344,6 +347,7 @@ export default function OcarinaFingeringPage() {
       <footer className="border-t border-zinc-200 px-5 py-10 text-xs dark:border-white/10 print:hidden">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-5">
           <SiteOwnerContact align="center" />
+          <SolfegeAudioCredit />
           <div className="flex items-center justify-center gap-8 text-center">
             <p>© {new Date().getFullYear()} Ocarinana · 陶笛谱生成器</p>
             <LazyThemeSwitcher />

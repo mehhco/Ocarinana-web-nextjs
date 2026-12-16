@@ -8,6 +8,19 @@ import {
   type FingeringRegister,
   type ScorePlaybackTimeline,
 } from './score-playback';
+import {
+  SOLFEGE_PROFILES,
+  getSolfegeSyllable,
+  type PlaybackVoiceMode,
+  type SolfegeConsonant,
+  type SolfegeSyllable,
+} from './solfege';
+import {
+  SOLFEGE_SAMPLE_ANCHOR_FREQUENCIES,
+  getNearestSolfegeAnchor,
+  getSolfegeSample,
+  type SolfegeSample,
+} from './solfege-samples';
 import type { KeySignature } from '../editor/types';
 
 /**
@@ -18,8 +31,8 @@ import type { KeySignature } from '../editor/types';
  * - 暂停用 context.suspend()，恢复用 resume()，时间线天然保持同步
  */
 
-export const MIN_PLAYBACK_SPEED = 0.5;
-export const MAX_PLAYBACK_SPEED = 1.5;
+export const MIN_PLAYBACK_SPEED = 0.25;
+export const MAX_PLAYBACK_SPEED = 2;
 
 export function clampPlaybackSpeed(speed: number): number {
   if (!Number.isFinite(speed)) return 1;
@@ -206,13 +219,237 @@ function scheduleOcarinaVoice(
   }
 }
 
+const SOLFEGE_FORMANT_GAINS = [1, 0.55, 0.28] as const;
+const SOLFEGE_FORMANT_Q = [6, 10, 12] as const;
+
+function scheduleSolfegeConsonant(
+  context: AudioContext,
+  destination: AudioNode,
+  consonant: SolfegeConsonant,
+  startTime: number
+) {
+  const noiseBuffer = getBreathNoiseBuffer(context);
+
+  if (!noiseBuffer) return;
+
+  const noiseSource = context.createBufferSource();
+  noiseSource.buffer = noiseBuffer;
+
+  const filter = context.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = consonant.center;
+  filter.Q.value = 0.8;
+
+  const consonantGain = context.createGain();
+  const endTime = startTime + Math.max(consonant.duration, 0.01);
+
+  consonantGain.gain.setValueAtTime(0.0001, startTime);
+  consonantGain.gain.linearRampToValueAtTime(
+    consonant.gain,
+    startTime + Math.min(0.006, consonant.duration * 0.4)
+  );
+  consonantGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+  noiseSource.connect(filter);
+  filter.connect(consonantGain);
+  consonantGain.connect(destination);
+
+  noiseSource.start(startTime);
+  noiseSource.stop(endTime + 0.01);
+}
+
+/**
+ * 备用唱名音色：锯齿波声门源 + 三组共振峰，模拟 do/re/mi/fa/sol/la/si。
+ * 仅在唱名采样尚未加载或加载失败时使用。
+ */
+function scheduleFormantSolfegeVoice(
+  context: AudioContext,
+  destination: AudioNode,
+  syllable: SolfegeSyllable,
+  frequency: number,
+  startTime: number,
+  duration: number
+) {
+  const profile = SOLFEGE_PROFILES[syllable];
+  const safeDuration = Math.max(duration, 0.1);
+  const endTime = startTime + safeDuration;
+  const attackEnd = Math.min(startTime + 0.035, endTime - 0.015);
+  const releaseStart = Math.max(
+    attackEnd + 0.01,
+    endTime - Math.min(0.14, safeDuration * 0.35)
+  );
+  const peak = 0.2;
+
+  const voiceGain = context.createGain();
+  voiceGain.gain.setValueAtTime(0.0001, startTime);
+  voiceGain.gain.linearRampToValueAtTime(peak, attackEnd);
+
+  if (releaseStart > attackEnd) {
+    voiceGain.gain.setValueAtTime(peak, releaseStart);
+  }
+
+  voiceGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+  voiceGain.connect(destination);
+
+  const source = context.createOscillator();
+  source.type = 'sawtooth';
+  source.frequency.value = frequency;
+
+  const formantFrequencies = [profile.vowel.f1, profile.vowel.f2, profile.vowel.f3];
+
+  formantFrequencies.forEach((formantFrequency, index) => {
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = formantFrequency;
+    filter.Q.value = SOLFEGE_FORMANT_Q[index];
+
+    const formantGain = context.createGain();
+    formantGain.gain.value = SOLFEGE_FORMANT_GAINS[index];
+
+    source.connect(filter);
+    filter.connect(formantGain);
+    formantGain.connect(voiceGain);
+  });
+
+  source.start(startTime);
+  source.stop(endTime + 0.05);
+
+  if (safeDuration > 0.5) {
+    const vibrato = context.createOscillator();
+    vibrato.type = 'sine';
+    vibrato.frequency.value = 5;
+
+    const vibratoGain = context.createGain();
+    vibratoGain.gain.setValueAtTime(0, startTime);
+    vibratoGain.gain.linearRampToValueAtTime(8, startTime + 0.25);
+    vibrato.connect(vibratoGain);
+    vibratoGain.connect(source.detune);
+
+    vibrato.start(startTime);
+    vibrato.stop(endTime + 0.05);
+  }
+
+  if (profile.consonant) {
+    scheduleSolfegeConsonant(context, destination, profile.consonant, startTime);
+  }
+}
+
+/** 唱名模式比陶笛低八度，落在 Qixuan 更舒服的 C4/C5 音区。 */
+const SOLFEGE_PLAYBACK_OCTAVE_FACTOR = 0.5;
+
+function chooseSolfegeSample(
+  syllable: SolfegeSyllable,
+  frequency: number,
+  durationSeconds: number
+): { sample: SolfegeSample; playbackRate: number } | null {
+  const anchor = getNearestSolfegeAnchor(frequency);
+  const playbackRate = frequency / SOLFEGE_SAMPLE_ANCHOR_FREQUENCIES[anchor];
+
+  if (!Number.isFinite(playbackRate) || playbackRate <= 0) return null;
+
+  const shortSample = getSolfegeSample(syllable, anchor, 'short');
+  const longSample = getSolfegeSample(syllable, anchor, 'long');
+
+  if (!shortSample && !longSample) return null;
+
+  let sample = shortSample ?? longSample;
+
+  if (shortSample && longSample) {
+    const shortEffectiveDuration = shortSample.buffer.duration / playbackRate;
+
+    // 短音自然收尾；明显超过短音长度的音改用长音，减少硬切。
+    sample =
+      durationSeconds <= shortEffectiveDuration * 1.15 ? shortSample : longSample;
+  }
+
+  return sample ? { sample, playbackRate } : null;
+}
+
+function scheduleSampledSolfegeVoice(
+  context: AudioContext,
+  destination: AudioNode,
+  syllable: SolfegeSyllable,
+  frequency: number,
+  startTime: number,
+  duration: number
+): boolean {
+  const selected = chooseSolfegeSample(syllable, frequency, duration);
+
+  if (!selected) return false;
+
+  const { sample, playbackRate } = selected;
+  const { buffer } = sample;
+
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = playbackRate;
+
+  const sampleGain = context.createGain();
+  const gainValue = sample.gain;
+  const naturalDuration = buffer.duration / playbackRate;
+  const noteDuration = Math.max(duration, 0.06);
+  const noteEnd = startTime + noteDuration;
+  const naturalEnd = startTime + naturalDuration;
+  const endTime = Math.min(noteEnd, naturalEnd);
+
+  sampleGain.gain.setValueAtTime(gainValue, startTime);
+
+  if (naturalEnd > noteEnd) {
+    const fadeDuration = Math.min(0.09, Math.max(0.025, noteDuration * 0.25));
+    const fadeStart = Math.max(startTime, noteEnd - fadeDuration);
+
+    sampleGain.gain.setValueAtTime(gainValue, fadeStart);
+    sampleGain.gain.linearRampToValueAtTime(0.0001, noteEnd);
+  }
+
+  source.connect(sampleGain);
+  sampleGain.connect(destination);
+  source.start(startTime);
+  source.stop(endTime + 0.02);
+
+  return true;
+}
+
+function scheduleSolfegeVoice(
+  context: AudioContext,
+  destination: AudioNode,
+  syllable: SolfegeSyllable,
+  frequency: number,
+  startTime: number,
+  duration: number
+) {
+  const loweredFrequency = frequency * SOLFEGE_PLAYBACK_OCTAVE_FACTOR;
+  const playedSample = scheduleSampledSolfegeVoice(
+    context,
+    destination,
+    syllable,
+    loweredFrequency,
+    startTime,
+    duration
+  );
+
+  if (playedSample) {
+    return;
+  }
+
+  scheduleFormantSolfegeVoice(
+    context,
+    destination,
+    syllable,
+    loweredFrequency,
+    startTime,
+    duration
+  );
+}
+
 /** 点音符/指法卡时的短试听 */
 export function playNotePreview(
   value: string,
   hasHighDot: boolean,
   hasLowDot: boolean,
   keySignature: KeySignature | string,
-  durationSeconds: number = 0.45
+  durationSeconds: number = 0.45,
+  voiceMode: PlaybackVoiceMode = 'tone'
 ) {
   const context = getSharedPreviewContext();
 
@@ -220,12 +457,25 @@ export function playNotePreview(
 
   const normalizedKey = normalizeKeySignature(keySignature);
   const frequency = getNoteFrequency(value, hasHighDot, hasLowDot, normalizedKey);
+  const startTime = context.currentTime + 0.01;
+
+  if (voiceMode === 'solfege') {
+    scheduleSolfegeVoice(
+      context,
+      context.destination,
+      getSolfegeSyllable(value),
+      frequency,
+      startTime,
+      durationSeconds
+    );
+    return;
+  }
 
   scheduleOcarinaVoice(
     context,
     context.destination,
     frequency,
-    context.currentTime + 0.01,
+    startTime,
     durationSeconds
   );
 }
@@ -234,7 +484,8 @@ export function playFingeringNotePreview(
   degree: string,
   register: FingeringRegister,
   keySignature: KeySignature | string,
-  durationSeconds: number = 0.5
+  durationSeconds: number = 0.5,
+  voiceMode: PlaybackVoiceMode = 'tone'
 ) {
   const context = getSharedPreviewContext();
 
@@ -242,12 +493,25 @@ export function playFingeringNotePreview(
 
   const normalizedKey = normalizeKeySignature(keySignature);
   const frequency = getFingeringNoteFrequency(degree, register, normalizedKey);
+  const startTime = context.currentTime + 0.01;
+
+  if (voiceMode === 'solfege') {
+    scheduleSolfegeVoice(
+      context,
+      context.destination,
+      getSolfegeSyllable(degree),
+      frequency,
+      startTime,
+      durationSeconds
+    );
+    return;
+  }
 
   scheduleOcarinaVoice(
     context,
     context.destination,
     frequency,
-    context.currentTime + 0.01,
+    startTime,
     durationSeconds
   );
 }
@@ -265,6 +529,7 @@ export interface StartScorePlaybackOptions {
   fromBeat?: number;
   speed: number;
   volume?: number;
+  voiceMode?: PlaybackVoiceMode;
   onStep?: (stepIndex: number) => void;
   onFinish?: () => void;
 }
@@ -291,6 +556,7 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
   const secondsPerBeat = 60 / normalizeTempo(tempo) / speed;
   const fromBeat = Math.max(0, Math.min(options.fromBeat ?? 0, totalBeats));
   const startAt = context.currentTime + 0.06;
+  const voiceMode: PlaybackVoiceMode = options.voiceMode ?? 'tone';
 
   steps.forEach((step) => {
     if (step.type !== 'note' || typeof step.frequency !== 'number') return;
@@ -302,6 +568,18 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
     const audibleStartBeat = Math.max(step.startBeat, fromBeat);
     const when = startAt + (audibleStartBeat - fromBeat) * secondsPerBeat;
     const duration = (stepEndBeat - audibleStartBeat) * secondsPerBeat * 0.96;
+
+    if (voiceMode === 'solfege') {
+      scheduleSolfegeVoice(
+        context,
+        masterGain,
+        getSolfegeSyllable(step.value ?? '1'),
+        step.frequency,
+        when,
+        duration
+      );
+      return;
+    }
 
     scheduleOcarinaVoice(context, masterGain, step.frequency, when, duration);
   });

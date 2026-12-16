@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AppNav } from "@/components/app-nav";
+import { SolfegeAudioCredit } from "@/components/audio-credit";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { PublicScoreShare } from "@/components/public-score-share";
 import {
@@ -671,6 +672,7 @@ export function PublicScoreDetail({
       <footer className="mt-12 w-full border-t px-5 py-10 text-xs">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-5">
           <SiteOwnerContact align="center" />
+          <SolfegeAudioCredit />
           <div className="flex items-center justify-center gap-8 text-center">
             <p>© {new Date().getFullYear()} Ocarinana · 陶笛谱生成器</p>
             <LazyThemeSwitcher />
