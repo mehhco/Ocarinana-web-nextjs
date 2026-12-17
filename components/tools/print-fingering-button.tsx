@@ -3,13 +3,15 @@
 import { Printer } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { trackEvent } from '@/lib/analytics/track';
 
-const CARD_SELECTOR = 'figure[data-fingering-card] img';
+const CARD_SELECTOR = '[data-fingering-card] img';
 const IMAGE_WAIT_TIMEOUT_MS = 5000;
 
 interface PrintFingeringButtonProps {
   label?: string;
   preparingLabel?: string;
+  trackTool?: string;
 }
 
 function waitForImage(image: HTMLImageElement): Promise<void> {
@@ -36,11 +38,16 @@ function waitForImage(image: HTMLImageElement): Promise<void> {
 export function PrintFingeringButton({
   label = '打印这张指法表',
   preparingLabel = '正在准备打印…',
+  trackTool,
 }: PrintFingeringButtonProps = {}) {
   const [preparing, setPreparing] = useState(false);
 
   const handlePrint = useCallback(() => {
     if (preparing) return;
+
+    if (trackTool) {
+      trackEvent('tool_print', { tool: trackTool });
+    }
 
     const images = Array.from(
       document.querySelectorAll<HTMLImageElement>(CARD_SELECTOR)
@@ -68,7 +75,7 @@ export function PrintFingeringButton({
       )
       .then(() => window.print())
       .finally(() => setPreparing(false));
-  }, [preparing]);
+  }, [preparing, trackTool]);
 
   return (
     <Button

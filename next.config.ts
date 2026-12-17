@@ -136,7 +136,7 @@ const nextConfig: NextConfig = {
           // 权限策略：禁用不必要的浏览器功能
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+            value: 'camera=(), microphone=(self), geolocation=(), interest-cohort=()',
           },
         ],
       },

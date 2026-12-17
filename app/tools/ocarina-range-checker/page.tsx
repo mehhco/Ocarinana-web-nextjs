@@ -3,14 +3,17 @@ import Link from "next/link";
 import { AppNav } from "@/components/app-nav";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { BreadcrumbSchema, FAQPageSchema } from "@/components/seo/structured-data";
+import { MoreToolsSection } from "@/components/tools/more-tools-section";
+import { ToolPracticeScores } from "@/components/tools/tool-practice-scores";
 import { RangeChecker } from "@/components/tools/range-checker";
+import { getPracticeScores } from "@/lib/tools/practice-scores";
 import { getRangeCheckScores } from "@/lib/tools/range-checker-data";
+import { OCARINA_RANGE_CHECKER_TOOL_PATH as RANGE_CHECKER_PATH } from "@/lib/tools/tool-catalog";
 import { absoluteUrl } from "@/lib/seo/site";
 import { SiteOwnerContact } from "../../site-owner-contact";
 
 export const revalidate = 3600;
 
-const RANGE_CHECKER_PATH = "/tools/ocarina-range-checker";
 const url = absoluteUrl(RANGE_CHECKER_PATH);
 
 export const metadata: Metadata = {
@@ -80,7 +83,10 @@ const rangeRows = [
 ];
 
 export default async function OcarinaRangeCheckerPage() {
-  const scores = await getRangeCheckScores();
+  const [scores, practiceScores] = await Promise.all([
+    getRangeCheckScores(),
+    getPracticeScores({ limit: 3 }),
+  ]);
 
   return (
     <main className="min-h-screen bg-[#fbfaf6] text-zinc-950 dark:bg-[#0b120d] dark:text-white">
@@ -193,6 +199,9 @@ export default async function OcarinaRangeCheckerPage() {
             ))}
           </div>
         </section>
+
+        <MoreToolsSection currentPath={RANGE_CHECKER_PATH} />
+        <ToolPracticeScores tool="ocarina-range-checker" scores={practiceScores} />
       </div>
 
       <footer className="border-t border-zinc-200 px-5 py-10 text-xs dark:border-white/10">

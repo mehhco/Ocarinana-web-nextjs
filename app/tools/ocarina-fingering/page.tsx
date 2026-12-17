@@ -6,6 +6,8 @@ import { AppNav } from "@/components/app-nav";
 import { SolfegeAudioCredit } from "@/components/audio-credit";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { BreadcrumbSchema, FAQPageSchema } from "@/components/seo/structured-data";
+import { MoreToolsSection } from "@/components/tools/more-tools-section";
+import { ToolPracticeScores } from "@/components/tools/tool-practice-scores";
 import { PrintFingeringButton } from "@/components/tools/print-fingering-button";
 import { FingeringSoundButton } from "@/components/tools/fingering-sound-button";
 import { FingeringVoiceModeToggle } from "@/components/tools/fingering-voice-mode-toggle";
@@ -18,9 +20,12 @@ import {
   type OcarinaFingeringChart,
 } from "@/lib/tools/ocarina-fingering";
 import { absoluteUrl } from "@/lib/seo/site";
+import { getPracticeScores } from "@/lib/tools/practice-scores";
 import { SiteOwnerContact } from "../../site-owner-contact";
 
 const url = absoluteUrl(OCARINA_FINGERING_PATH);
+
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "陶笛指法表：六孔、十二孔 C/F/G 调指法图查询",
@@ -143,7 +148,8 @@ function ChartSection({ chart }: { chart: OcarinaFingeringChart }) {
   );
 }
 
-export default function OcarinaFingeringPage() {
+export default async function OcarinaFingeringPage() {
+  const practiceScores = await getPracticeScores({ limit: 3 });
   const charts = getOcarinaFingeringCharts();
   const twelveHoleCharts = charts.filter((chart) => chart.instrument === "12-hole");
   const sixHoleCharts = charts.filter((chart) => chart.instrument === "6-hole");
@@ -181,7 +187,7 @@ export default function OcarinaFingeringPage() {
             <span>点击卡片试听</span>
           </div>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center print:hidden">
-            <PrintFingeringButton />
+            <PrintFingeringButton trackTool="ocarina-fingering" />
             <FingeringVoiceModeToggle />
             <Button asChild variant="outline" className="h-11 px-5">
               <Link href="/tools/ocarina-range-checker">音域检测器</Link>
@@ -342,6 +348,9 @@ export default function OcarinaFingeringPage() {
             ))}
           </div>
         </section>
+
+        <MoreToolsSection currentPath={OCARINA_FINGERING_PATH} />
+        <ToolPracticeScores tool="ocarina-fingering" scores={practiceScores} />
       </div>
 
       <footer className="border-t border-zinc-200 px-5 py-10 text-xs dark:border-white/10 print:hidden">

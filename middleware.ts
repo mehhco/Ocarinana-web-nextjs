@@ -15,8 +15,9 @@ export const config = {
      * - images - .svg, .png, .jpg, .jpeg, .gif, .webp
      * - audio - .mp3, .ogg, .wav, .m4a, .aac, .flac
      * - baidu verification files - baidu_verify_*.html
+     * - service worker - sw.js
      * Feel free to modify this pattern to include more paths.
      */
-    "/((?!_next/static|_next/image|favicon.ico|baidu_verify_.*\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp3|ogg|wav|m4a|aac|flac)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js$|baidu_verify_.*\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp3|ogg|wav|m4a|aac|flac)$).*)",
   ],
 };

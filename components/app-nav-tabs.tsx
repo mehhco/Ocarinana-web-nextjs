@@ -9,6 +9,8 @@ export interface AppNavItem {
   href: string;
   label: string;
   activeWhen?: string[];
+  /** 只匹配完整路径，不再把 /xxx/yyy 也算作 /xxx 的激活态。 */
+  exact?: boolean;
 }
 
 interface AppNavTabsProps {
@@ -19,9 +21,9 @@ interface AppNavTabsProps {
 }
 
 function isActive(pathname: string, item: AppNavItem) {
-  if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
-    return true;
-  }
+  if (pathname === item.href) return true;
+
+  if (!item.exact && pathname.startsWith(`${item.href}/`)) return true;
 
   return item.activeWhen?.some((pattern) => pathname.includes(pattern)) ?? false;
 }

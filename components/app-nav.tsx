@@ -4,6 +4,15 @@ import { AuthButton } from "@/components/auth-button";
 import { AppNavTabs, type AppNavItem } from "@/components/app-nav-tabs";
 import { LanguageSwitch } from "@/components/language-switch";
 import { isAdminUserId } from "@/lib/admin/access";
+import {
+  JIANPU_TO_FINGERING_PATH,
+  METRONOME_PATH,
+  OCARINA_FINGERING_TOOL_PATH,
+  OCARINA_RANGE_CHECKER_TOOL_PATH,
+  OCARINA_SELECTOR_PATH,
+  OCARINA_TUNER_PATH,
+  TOOLS_HUB_PATH,
+} from "@/lib/tools/tool-catalog";
 
 interface AppNavProps {
   currentPath?: string;
@@ -43,7 +52,20 @@ export async function AppNav({
       : []),
     { href: "/scores", label: "乐谱广场" },
     { href: "/music-classroom", label: "音乐课堂" },
-    { href: "/tools/ocarina-fingering", label: "指法表" },
+    {
+      href: TOOLS_HUB_PATH,
+      label: "工具",
+      exact: true,
+      // 「指法表」仍是独立入口；其它工具页用「工具」作为激活态。
+      activeWhen: [
+        OCARINA_RANGE_CHECKER_TOOL_PATH,
+        JIANPU_TO_FINGERING_PATH,
+        METRONOME_PATH,
+        OCARINA_TUNER_PATH,
+        OCARINA_SELECTOR_PATH,
+      ],
+    },
+    { href: OCARINA_FINGERING_TOOL_PATH, label: "指法表" },
     { href: "/shop", label: "陶笛推荐" },
   ];
 

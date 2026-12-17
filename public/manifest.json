@@ -42,6 +42,32 @@
       "description": "快速创建一个新的乐谱",
       "url": "/protected/scores",
       "icons": []
+    },
+    {
+      "name": "在线节拍器",
+      "short_name": "节拍器",
+      "description": "30–240 BPM 陶笛练习节拍器",
+      "url": "/tools/metronome",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "陶笛调音器",
+      "short_name": "调音器",
+      "description": "用麦克风实时检查陶笛音准",
+      "url": "/tools/ocarina-tuner",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

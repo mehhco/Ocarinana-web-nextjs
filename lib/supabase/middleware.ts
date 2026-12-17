@@ -20,6 +20,7 @@ const PUBLIC_PATHS = new Set([
   "/robots.txt",
   "/sitemap.xml",
   "/manifest.json",
+  "/sw.js",
   "/baidu-site-verification",
   // 站外主页短链必须匿名可访问：登录墙会直接把新访客挡在门外，
   // 顺带把 utm 也丢掉。这里从 inboundLinks 派生，新增渠道不用再改中间件。

@@ -48,6 +48,7 @@ async function registerServiceWorker() {
     
     const registration = await navigator.serviceWorker.register('/sw.js', {
       scope: '/',
+      updateViaCache: 'none',
     });
 
     console.log('✅ Service Worker registered successfully:', registration);

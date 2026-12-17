@@ -1,5 +1,12 @@
 import { musicClassroomTopics } from '@/lib/music-classroom/topics';
 import { OCARINA_FINGERING_PATH } from '@/lib/tools/ocarina-fingering';
+import {
+  JIANPU_TO_FINGERING_PATH,
+  METRONOME_PATH,
+  OCARINA_SELECTOR_PATH,
+  OCARINA_TUNER_PATH,
+  TOOLS_HUB_PATH,
+} from '@/lib/tools/tool-catalog';
 
 export type PublicRouteChangeFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
@@ -15,6 +22,7 @@ const siteLastModified = new Date('2026-05-13');
 const classroomLastModified = new Date('2026-10-30');
 const toolsLastModified = new Date('2026-11-03');
 const rangeCheckerLastModified = new Date('2026-12-15');
+const newToolsLastModified = new Date('2026-12-17');
 const landingLastModified = new Date('2026-11-03');
 const legalLastModified = new Date('2025-10-12');
 
@@ -70,10 +78,40 @@ export const publicStaticRoutes: PublicRoute[] = [
     priority: 0.82,
   },
   {
+    path: TOOLS_HUB_PATH,
+    lastModified: newToolsLastModified,
+    changeFrequency: 'weekly',
+    priority: 0.86,
+  },
+  {
     path: '/tools/ocarina-range-checker',
     lastModified: rangeCheckerLastModified,
     changeFrequency: 'weekly',
     priority: 0.8,
+  },
+  {
+    path: JIANPU_TO_FINGERING_PATH,
+    lastModified: newToolsLastModified,
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  },
+  {
+    path: METRONOME_PATH,
+    lastModified: newToolsLastModified,
+    changeFrequency: 'monthly',
+    priority: 0.78,
+  },
+  {
+    path: OCARINA_TUNER_PATH,
+    lastModified: newToolsLastModified,
+    changeFrequency: 'monthly',
+    priority: 0.78,
+  },
+  {
+    path: OCARINA_SELECTOR_PATH,
+    lastModified: newToolsLastModified,
+    changeFrequency: 'monthly',
+    priority: 0.78,
   },
   {
     path: '/shop',
