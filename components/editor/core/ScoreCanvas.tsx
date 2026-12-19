@@ -22,6 +22,7 @@ import { useScoreStore } from '../hooks/useScoreStore';
 import { DEFAULT_PRODUCER, getInstrumentLabel } from '../lib/constants';
 import { getNormalizedScoreDisplayScale } from '../hooks/useScoreDisplayScale';
 import { getFingeringUrl } from '../lib/fingeringMap';
+import { getScoreElementHighlightClassName } from '../lib/scoreElementHighlight';
 import { useEditorT } from '../i18n/editor-locale';
 import { LyricsInput } from '../overlay/LyricsInput';
 import type { Beam, Duration, ExpressionMark, InstrumentType, KeySignature, Lyric, LyricLine, Measure, ScoreElement, ScoreSection, Tie } from '@/lib/editor/types';
@@ -533,17 +534,13 @@ const NoteElementComponent = memo(function NoteElementComponent({
       <div
         className={cn(
           'score-element-hit relative flex w-[var(--score-note-width)] cursor-pointer flex-col items-center py-[var(--score-element-py)] transition-all',
-          isPlaying
-            ? 'rounded-md bg-emerald-50 ring-2 ring-emerald-500'
-            : isInsertTarget
-              ? 'relative rounded-md bg-emerald-50 ring-2 ring-emerald-500 after:absolute after:-right-1 after:top-1 after:h-[calc(100%-0.5rem)] after:w-0.5 after:rounded-full after:bg-emerald-500'
-              : isBeamStart || isBeamPreview
-              ? 'rounded-md bg-amber-50 ring-2 ring-amber-500'
-              : isTieStart || isTiePreview
-                ? 'rounded-md bg-sky-50 ring-2 ring-sky-500'
-              : isSelected
-                ? 'rounded-md bg-indigo-50 ring-2 ring-indigo-500'
-                : 'hover:bg-slate-50'
+          getScoreElementHighlightClassName({
+            isPlaying,
+            isInsertTarget,
+            isBeamActive: isBeamStart || isBeamPreview,
+            isTieActive: isTieStart || isTiePreview,
+            isSelected,
+          })
         )}
         onClick={onClick}
       >
@@ -682,13 +679,12 @@ const NoteElementComponent = memo(function NoteElementComponent({
       className={cn(
         'score-element-hit relative flex cursor-pointer flex-col items-center py-[var(--score-element-py)] transition-all',
         widthClass,
-        isInsertTarget
-          ? 'relative rounded-md bg-emerald-50 ring-2 ring-emerald-500 after:absolute after:-right-1 after:top-1 after:h-[calc(100%-0.5rem)] after:w-0.5 after:rounded-full after:bg-emerald-500'
-          : isBeamStart || isBeamPreview
-          ? 'rounded-md bg-amber-50 ring-2 ring-amber-500'
-          : isSelected
-            ? 'rounded-md bg-indigo-50 ring-2 ring-indigo-500'
-            : 'hover:bg-slate-50'
+        getScoreElementHighlightClassName({
+          isPlaying,
+          isInsertTarget,
+          isBeamActive: isBeamStart || isBeamPreview,
+          isSelected,
+        })
       )}
       onClick={onClick}
     >
