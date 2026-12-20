@@ -23,6 +23,7 @@ import { DEFAULT_PRODUCER, getInstrumentLabel } from '../lib/constants';
 import { getNormalizedScoreDisplayScale } from '../hooks/useScoreDisplayScale';
 import { getFingeringUrl } from '../lib/fingeringMap';
 import { getScoreElementHighlightClassName } from '../lib/scoreElementHighlight';
+import { getLowDotOffsetTop } from '../lib/scoreLowDot';
 import { useEditorT } from '../i18n/editor-locale';
 import { LyricsInput } from '../overlay/LyricsInput';
 import type { Beam, Duration, ExpressionMark, InstrumentType, KeySignature, Lyric, LyricLine, Measure, ScoreElement, ScoreSection, Tie } from '@/lib/editor/types';
@@ -78,9 +79,10 @@ function createScoreScaleStyle(displayScale: number): CSSProperties {
     '--score-duration-line-width': rem(0.875),
     '--score-duration-beam-isolated-width': rem(1),
     '--score-beam-overlap': rem(0.5625),
-    '--score-low-dot-offset-1': rem(-0.375),
-    '--score-low-dot-offset-2': rem(-0.25),
-    '--score-low-dot-offset-3': rem(-0.125),
+    // 低音点在“时值槽与自身时值线数量一致”时的偏移：保证低音点与最后一条时值线之间留出空隙。
+    '--score-low-dot-offset-1': rem(-0.1875),
+    '--score-low-dot-offset-2': rem(-0.0625),
+    '--score-low-dot-offset-3': rem(-0.0625),
     '--score-lyric-row-height': rem(1.5),
     '--score-lyric-text-width': rem(4),
     '--score-lyric-text-font': rem(0.875),
@@ -157,19 +159,6 @@ function getMeasureDurationLineCount(measure: Measure): number {
 
     return Math.max(maxLineCount, getDurationLineCount(element.duration));
   }, 0);
-}
-
-function getLowDotOffsetClassName(durationLineCount: number): string {
-  switch (durationLineCount) {
-    case 1:
-      return 'top-[var(--score-low-dot-offset-1)]';
-    case 2:
-      return 'top-[var(--score-low-dot-offset-2)]';
-    case 3:
-      return 'top-[var(--score-low-dot-offset-3)]';
-    default:
-      return '';
-  }
 }
 
 function getDurationBeamSegmentPosition(
@@ -529,6 +518,9 @@ const NoteElementComponent = memo(function NoteElementComponent({
     const tieSegmentPositions = getTieSegmentPositions(ties, measureIndex, noteIndex);
     const isInDurationBeam = isPositionInDurationBeam(beams, measureIndex, noteIndex);
     const dynamicExpression = expressions.find((expression) => expression.type === 'dynamic');
+    const lowDotOffsetStyle = hasDurationLines
+      ? { top: getLowDotOffsetTop(durationLineCount, durationSlotLineCount) }
+      : undefined;
 
     return (
       <div
@@ -611,9 +603,9 @@ const NoteElementComponent = memo(function NoteElementComponent({
             <span
               className={cn(
                 'text-[length:var(--score-dot-font)] font-bold leading-none text-slate-800',
-                hasDurationLines && 'relative',
-                getLowDotOffsetClassName(durationLineCount)
+                hasDurationLines && 'relative'
               )}
+              style={lowDotOffsetStyle}
             >
               •
             </span>
