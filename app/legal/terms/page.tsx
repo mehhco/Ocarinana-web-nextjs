@@ -166,7 +166,7 @@ export default function TermsOfService() {
             <h3 className="text-xl font-semibold mt-6 mb-3">5.3 使用限制</h3>
             <p>为确保服务质量，我们可能会实施以下限制：</p>
             <ul>
-              <li>免费用户：最多保存 10 个乐谱</li>
+              <li>免费用户：最多保存 10 首私有乐谱（公开乐谱不限）</li>
               <li>API 请求频率限制：每分钟 60 次请求</li>
               <li>文件大小限制：每个乐谱最多 5 MB</li>
             </ul>
@@ -357,4 +357,3 @@ export default function TermsOfService() {
     </main>
   );
 }
-

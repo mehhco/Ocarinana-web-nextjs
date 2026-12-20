@@ -10,6 +10,7 @@ import { CheckIcon, InfoIcon } from '@/components/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCnyFromCents, getBillingPlans } from '@/lib/billing/plans';
+import { FREE_ENTITLEMENTS } from '@/lib/billing/entitlements';
 import { getPersonalCenterData } from '@/lib/personal-center';
 import { createClient } from '@/lib/supabase/server';
 
@@ -36,9 +37,9 @@ const plusFeatures = [
 
 const freeFeatures = [
   '基础编辑器',
-  '最多保存 5 首私有乐谱',
+  `最多保存 ${FREE_ENTITLEMENTS.privateScoreLimit} 首私有乐谱`,
   '公开乐谱无上限',
-  '每日 5 次导出',
+  `每日 ${FREE_ENTITLEMENTS.dailyExportLimit} 次导出`,
   '导出图片带二维码页脚',
   '访问乐谱广场和音乐课堂',
 ];
@@ -51,7 +52,7 @@ function getReasonNotice(reason: string | undefined) {
   if (reason === 'score-limit') {
     return {
       title: '你遇到了保存额度限制',
-      description: '免费版最多保存 5 首私有乐谱。公开乐谱不受数量限制；升级 Plus 后可保存 100 首，并获得更高导出额度。',
+      description: `免费版最多保存 ${FREE_ENTITLEMENTS.privateScoreLimit} 首私有乐谱。公开乐谱不受数量限制；升级 Plus 后可保存 100 首，并获得更高导出额度。`,
     };
   }
 

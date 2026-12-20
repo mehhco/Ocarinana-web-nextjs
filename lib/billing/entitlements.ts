@@ -21,7 +21,7 @@ export const FREE_ENTITLEMENTS: UserEntitlements = {
   isPlus: false,
   planId: null,
   currentPeriodEnd: null,
-  privateScoreLimit: 5,
+  privateScoreLimit: 10,
   publicScoreLimit: null,
   dailyExportLimit: 5,
   canExportWithoutWatermark: false,
