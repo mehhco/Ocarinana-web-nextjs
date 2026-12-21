@@ -62,7 +62,11 @@ export function ForgotPasswordForm({
               如果您使用邮箱和密码注册，您将收到一封密码重置邮件。
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
-              没有收到？请检查垃圾邮件目录。如果邮件里的按钮打不开，请长按复制链接，粘贴到浏览器地址栏中打开。
+              没有收到？请检查垃圾箱、垃圾邮件或广告邮件，稍等片刻再查看。使用 QQ
+              邮箱时，可到“邮箱首页 → 自助查询 → 收信查询”确认是否被拦截。
+            </p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              如果邮件里的按钮打不开，请长按复制链接，粘贴到浏览器地址栏中打开。
             </p>
           </CardContent>
         </Card>

@@ -43,7 +43,8 @@ export default async function Page({ searchParams }: SignUpSuccessPageProps) {
                 </p>
               )}
               <p className="text-xs leading-5 text-muted-foreground">
-                没收到邮件？请检查垃圾邮件或广告邮件，稍等片刻再查看。
+                没收到邮件？请检查垃圾箱、垃圾邮件或广告邮件，稍等片刻再查看。使用 QQ
+                邮箱时，可到“邮箱首页 → 自助查询 → 收信查询”确认是否被拦截。
               </p>
               <Button asChild className="w-full">
                 <PendingLink href={loginHref} pendingText="打开中..." showPendingSpinner>
