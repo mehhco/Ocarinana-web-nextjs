@@ -521,6 +521,7 @@ export interface PlaybackHandle {
   resume: () => void;
   stop: () => void;
   getCurrentBeat: () => number;
+  /** 当前高亮位置索引，对应时间线的 cursorSteps */
   getCurrentStepIndex: () => number;
 }
 
@@ -552,6 +553,7 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
   masterGain.connect(context.destination);
 
   const { steps, totalBeats, tempo } = options.timeline;
+  const cursorSteps = options.timeline.cursorSteps ?? steps;
   const speed = clampPlaybackSpeed(options.speed);
   const secondsPerBeat = 60 / normalizeTempo(tempo) / speed;
   const fromBeat = Math.max(0, Math.min(options.fromBeat ?? 0, totalBeats));
@@ -598,8 +600,8 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
   };
 
   const findStepIndex = (beat: number) => {
-    for (let index = steps.length - 1; index >= 0; index -= 1) {
-      if (beat >= steps[index].startBeat) return index;
+    for (let index = cursorSteps.length - 1; index >= 0; index -= 1) {
+      if (beat >= cursorSteps[index].startBeat) return index;
     }
 
     return -1;

@@ -74,7 +74,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
         speed: nextSpeed,
         voiceMode: nextVoiceMode,
         onStep: (stepIndex) => {
-          const step = timeline.steps[stepIndex];
+          const step = timeline.cursorSteps[stepIndex];
 
           if (!step) return;
 
@@ -121,7 +121,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
 
     if (status === 'playing' && handleRef.current) {
       const currentStepIndex = handleRef.current.getCurrentStepIndex();
-      const currentStep = timeline.steps[currentStepIndex];
+      const currentStep = timeline.cursorSteps[currentStepIndex];
 
       start(currentStep?.startBeat ?? 0, speed, voiceMode);
       return;
@@ -130,7 +130,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
     if (status === 'paused') {
       resetPlayback();
     }
-  }, [voiceMode, status, speed, timeline.steps, start, resetPlayback]);
+  }, [voiceMode, status, speed, timeline.cursorSteps, start, resetPlayback]);
 
   const play = useCallback(() => {
     if (!canPlay) return;
@@ -170,7 +170,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
 
       if (status === 'playing' && handleRef.current) {
         const currentStepIndex = handleRef.current.getCurrentStepIndex();
-        const currentStep = timeline.steps[currentStepIndex];
+        const currentStep = timeline.cursorSteps[currentStepIndex];
         const fromBeat = currentStep?.startBeat ?? 0;
 
         start(fromBeat, clamped, voiceMode);
@@ -181,7 +181,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
         resetPlayback();
       }
     },
-    [resetPlayback, start, status, timeline.steps, voiceMode]
+    [resetPlayback, start, status, timeline.cursorSteps, voiceMode]
   );
 
   const previewNote = useCallback(

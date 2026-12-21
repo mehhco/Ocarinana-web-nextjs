@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ScoreDocument } from '../editor/types';
+import type { ScoreDocument, ScoreElement } from '../editor/types';
 import {
   buildScorePlaybackTimeline,
   getDurationBeats,
@@ -46,6 +46,12 @@ function makeDocument(overrides: Partial<ScoreDocument> = {}): Partial<ScoreDocu
     },
     ...overrides,
   } as unknown as Partial<ScoreDocument>;
+}
+
+function makeSingleMeasureDocument(elements: ScoreElement[]): Partial<ScoreDocument> {
+  return makeDocument({
+    measures: [{ id: 'm1', elements }],
+  });
 }
 
 test('时值换算：四分音符为一拍，附点乘 1.5', () => {
@@ -101,6 +107,197 @@ test('时间线：休止符占时间，增时线并入前一个音', () => {
     ]
   );
   assert.equal(timeline.tempo, 120);
+});
+
+test('延长线后的第一个同音并入前音但仍单独高亮，再下一个同音重新发声', () => {
+  const timeline = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'e2', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'n2', type: 'note', value: '6', duration: '1/4' },
+      { id: 'n3', type: 'note', value: '6', duration: '1/4' },
+    ])
+  );
+
+  assert.equal(timeline.totalBeats, 5);
+  assert.deepEqual(
+    timeline.steps.map(({ type, value, startBeat, durationBeat, elementIndex }) => [
+      type,
+      value,
+      startBeat,
+      durationBeat,
+      elementIndex,
+    ]),
+    [
+      ['note', '6', 0, 4, 0],
+      ['note', '6', 4, 1, 4],
+    ]
+  );
+  assert.deepEqual(
+    timeline.cursorSteps.map(({ type, value, startBeat, durationBeat, elementIndex }) => [
+      type,
+      value,
+      startBeat,
+      durationBeat,
+      elementIndex,
+    ]),
+    [
+      ['note', '6', 0, 3, 0],
+      ['note', '6', 3, 1, 3],
+      ['note', '6', 4, 1, 4],
+    ]
+  );
+});
+
+test('小节线不会中断延长线后的同音续接', () => {
+  const timeline = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'b1', type: 'barline', value: '|' },
+      { id: 'n2', type: 'note', value: '6', duration: '1/4' },
+      { id: 'n3', type: 'note', value: '6', duration: '1/4' },
+    ])
+  );
+
+  assert.deepEqual(
+    timeline.steps.map(({ type, value, startBeat, durationBeat, elementIndex }) => [
+      type,
+      value,
+      startBeat,
+      durationBeat,
+      elementIndex,
+    ]),
+    [
+      ['note', '6', 0, 3, 0],
+      ['note', '6', 3, 1, 4],
+    ]
+  );
+  assert.deepEqual(
+    timeline.cursorSteps.map(({ type, value, startBeat, durationBeat, elementIndex }) => [
+      type,
+      value,
+      startBeat,
+      durationBeat,
+      elementIndex,
+    ]),
+    [
+      ['note', '6', 0, 2, 0],
+      ['note', '6', 2, 1, 3],
+      ['note', '6', 3, 1, 4],
+    ]
+  );
+});
+
+test('连续同音且没有延长线时仍逐个发声', () => {
+  const timeline = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'n2', type: 'note', value: '6', duration: '1/4' },
+      { id: 'n3', type: 'note', value: '6', duration: '1/4' },
+    ])
+  );
+
+  assert.deepEqual(
+    timeline.steps.map(({ startBeat, durationBeat, elementIndex }) => [startBeat, durationBeat, elementIndex]),
+    [
+      [0, 1, 0],
+      [1, 1, 1],
+      [2, 1, 2],
+    ]
+  );
+});
+
+test('音高或音区不同不会误并入', () => {
+  const differentPitch = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'n2', type: 'note', value: '7', duration: '1/4' },
+      { id: 'n3', type: 'note', value: '7', duration: '1/4' },
+    ])
+  );
+  const differentRegister = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'n2', type: 'note', value: '6', duration: '1/4', hasHighDot: true },
+      { id: 'n3', type: 'note', value: '6', duration: '1/4', hasHighDot: true },
+    ])
+  );
+
+  assert.deepEqual(
+    differentPitch.steps.map(({ startBeat, durationBeat, elementIndex }) => [startBeat, durationBeat, elementIndex]),
+    [
+      [0, 2, 0],
+      [2, 1, 2],
+      [3, 1, 3],
+    ]
+  );
+  assert.deepEqual(
+    differentRegister.steps.map(({ startBeat, durationBeat, elementIndex }) => [startBeat, durationBeat, elementIndex]),
+    [
+      [0, 2, 0],
+      [2, 1, 2],
+      [3, 1, 3],
+    ]
+  );
+});
+
+test('休止符会中断延长线后的同音续接', () => {
+  const timeline = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'r1', type: 'rest', value: '0', duration: '1/4' },
+      { id: 'n2', type: 'note', value: '6', duration: '1/4' },
+    ])
+  );
+
+  assert.deepEqual(
+    timeline.steps.map(({ type, startBeat, durationBeat, elementIndex }) => [
+      type,
+      startBeat,
+      durationBeat,
+      elementIndex,
+    ]),
+    [
+      ['note', 0, 2, 0],
+      ['rest', 2, 1, 2],
+      ['note', 3, 1, 3],
+    ]
+  );
+});
+
+test('被并入的同音后仍有延长线时可继续合并', () => {
+  const timeline = buildScorePlaybackTimeline(
+    makeSingleMeasureDocument([
+      { id: 'n1', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e1', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'n2', type: 'note', value: '6', duration: '1/4' },
+      { id: 'e2', type: 'extension', value: '-', duration: '1/4' },
+      { id: 'n3', type: 'note', value: '6', duration: '1/4' },
+      { id: 'n4', type: 'note', value: '6', duration: '1/4' },
+    ])
+  );
+
+  assert.deepEqual(
+    timeline.steps.map(({ startBeat, durationBeat, elementIndex }) => [startBeat, durationBeat, elementIndex]),
+    [
+      [0, 5, 0],
+      [5, 1, 5],
+    ]
+  );
+  assert.deepEqual(
+    timeline.cursorSteps.map(({ startBeat, durationBeat, elementIndex }) => [startBeat, durationBeat, elementIndex]),
+    [
+      [0, 2, 0],
+      [2, 2, 2],
+      [4, 1, 4],
+      [5, 1, 5],
+    ]
+  );
 });
 
 test('按段落播放顺序展开（A-B-A）', () => {
@@ -168,6 +365,7 @@ test('段落锚点为空元素表示小节末尾，从下一小节开始算该�
 test('空谱面返回空时间线，不抛错', () => {
   assert.deepEqual(buildScorePlaybackTimeline(null), {
     steps: [],
+    cursorSteps: [],
     totalBeats: 0,
     tempo: 120,
   });

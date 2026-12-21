@@ -27,8 +27,19 @@ export interface PlaybackStep {
   durationBeat: number;
 }
 
+export interface PlaybackCursorStep {
+  measureIndex: number;
+  elementIndex: number;
+  type: PlaybackStepType;
+  value?: string;
+  startBeat: number;
+  durationBeat: number;
+}
+
 export interface ScorePlaybackTimeline {
   steps: PlaybackStep[];
+  /** 每个谱面音符/休止符的高亮切换点；被并入延长的同音也会保留自己的切换点 */
+  cursorSteps: PlaybackCursorStep[];
   totalBeats: number;
   tempo: number;
 }
@@ -261,8 +272,12 @@ export function buildScorePlaybackTimeline(
   const orderedElements = getOrderedElements(measures, flat, sections, playbackOrder);
 
   const steps: PlaybackStep[] = [];
+  const cursorSteps: PlaybackCursorStep[] = [];
   let beat = 0;
   let previousFlat: FlatElement | null = null;
+  // 例如“6 - 6 6”：延长线后的第一个 6 并入前一个音继续延长，再下一个 6 才重新起音。
+  // 小节线不占时值，不打断这次续接；休止符或不同音高会结束续接。
+  let awaitingSameNoteContinuation = false;
 
   orderedElements.forEach((item) => {
     const element = item.element;
@@ -279,6 +294,7 @@ export function buildScorePlaybackTimeline(
 
     if (element.type === 'extension') {
       const previousStep = steps[steps.length - 1];
+      const previousCursorStep = cursorSteps[cursorSteps.length - 1];
       const isContiguous =
         previousFlat !== null &&
         previousFlat.measureIndex === item.measureIndex &&
@@ -286,6 +302,12 @@ export function buildScorePlaybackTimeline(
 
       if (previousStep?.type === 'note' && isContiguous) {
         previousStep.durationBeat += durationBeat;
+        if (previousCursorStep?.type === 'note') {
+          previousCursorStep.durationBeat += durationBeat;
+        }
+        awaitingSameNoteContinuation = true;
+      } else {
+        awaitingSameNoteContinuation = false;
       }
 
       beat += durationBeat;
@@ -294,7 +316,15 @@ export function buildScorePlaybackTimeline(
     }
 
     if (element.type === 'rest') {
+      awaitingSameNoteContinuation = false;
       steps.push({
+        measureIndex: item.measureIndex,
+        elementIndex: item.elementIndex,
+        type: 'rest',
+        startBeat: beat,
+        durationBeat,
+      });
+      cursorSteps.push({
         measureIndex: item.measureIndex,
         elementIndex: item.elementIndex,
         type: 'rest',
@@ -311,23 +341,43 @@ export function buildScorePlaybackTimeline(
       const hasLowDot = Boolean(element.hasLowDot);
       const value = typeof element.value === 'string' ? element.value : '1';
       const midi = getNoteMidi(value, hasHighDot, hasLowDot, keySignature);
+      const previousStep = steps[steps.length - 1];
+      const continuesPreviousNote =
+        awaitingSameNoteContinuation &&
+        previousStep?.type === 'note' &&
+        previousStep.midi === midi;
 
-      steps.push({
+      cursorSteps.push({
         measureIndex: item.measureIndex,
         elementIndex: item.elementIndex,
         type: 'note',
         value,
-        hasHighDot,
-        hasLowDot,
-        midi,
-        frequency: getMidiFrequency(midi),
         startBeat: beat,
         durationBeat,
       });
+
+      if (continuesPreviousNote) {
+        previousStep.durationBeat += durationBeat;
+      } else {
+        steps.push({
+          measureIndex: item.measureIndex,
+          elementIndex: item.elementIndex,
+          type: 'note',
+          value,
+          hasHighDot,
+          hasLowDot,
+          midi,
+          frequency: getMidiFrequency(midi),
+          startBeat: beat,
+          durationBeat,
+        });
+      }
+
+      awaitingSameNoteContinuation = false;
       beat += durationBeat;
       previousFlat = item;
     }
   });
 
-  return { steps, totalBeats: beat, tempo };
+  return { steps, cursorSteps, totalBeats: beat, tempo };
 }
