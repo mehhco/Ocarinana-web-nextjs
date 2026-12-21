@@ -92,7 +92,7 @@ export function SignUpForm({
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">注册</CardTitle>
-          <CardDescription>创建新账户</CardDescription>
+          <CardDescription>创建新账户，注册后需要验证邮箱</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSignUp}>
@@ -132,6 +132,9 @@ export function SignUpForm({
                   onChange={(e) => setRepeatPassword(e.target.value)}
                 />
               </div>
+              <p className="text-xs leading-5 text-muted-foreground">
+                注册后我们会向您的邮箱发送确认邮件，请点击邮件中的链接完成验证，然后再登录。
+              </p>
               {error && <p className="text-sm text-red-500">{error}</p>}
               <Button type="submit" className="w-full" disabled={isLoading}>
                 <LoadingButtonContent loading={isLoading} loadingText="创建账户中...">

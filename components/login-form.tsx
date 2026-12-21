@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PendingLink } from "@/components/pending-link";
 import { sanitizeNextPath } from "@/lib/auth/safe-next";
+import { getLoginErrorMessage } from "@/lib/auth/login-error";
 
 export function LoginForm({
   className,
@@ -49,7 +50,7 @@ export function LoginForm({
       router.replace(targetPath);
       router.refresh();
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "发生错误");
+      setError(getLoginErrorMessage(error));
       setIsLoading(false);
     }
   };
