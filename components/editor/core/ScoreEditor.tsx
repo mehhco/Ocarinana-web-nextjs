@@ -6,6 +6,7 @@ import { useScoreStore } from '../hooks/useScoreStore';
 import { Toolbar } from './Toolbar';
 import { ElementPanel } from './ElementPanel';
 import { ScoreCanvas } from './ScoreCanvas';
+import { EditorPlaybackBar } from './EditorPlaybackBar';
 import { MobileEditorHeader } from '../mobile/MobileEditorHeader';
 import { MobileNoteBar } from '../mobile/MobileNoteBar';
 import { MobileToolSheet } from '../mobile/MobileToolSheet';
@@ -25,6 +26,7 @@ import {
   matchesEditorShortcut,
 } from '../lib/keyboardShortcuts';
 import { showError, showSuccess, showToast } from '@/lib/toast';
+import { useScorePlayback } from '@/lib/audio/useScorePlayback';
 import { EditorLocaleProvider, useEditorT, type EditorLocale } from '../i18n/editor-locale';
 import type { BarlineType, Duration, ScoreDocument } from '@/lib/editor/types';
 
@@ -81,6 +83,7 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
   const t = useEditorT();
   const router = useRouter();
   const [currentScoreId, setCurrentScoreId] = useState(scoreId);
+  const document = useScoreStore((state) => state.document);
   const documentTitle = useScoreStore((state) => state.document.title);
   const setExporting = useScoreStore((state) => state.setExporting);
   const setSaving = useScoreStore((state) => state.setSaving);
@@ -88,6 +91,9 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
   const markAsSaved = useScoreStore((state) => state.markAsSaved);
   const getDocumentSnapshot = useScoreStore((state) => state.getDocumentSnapshot);
   const isExporting = useScoreStore((state) => state.isExporting);
+  const playback = useScorePlayback(document);
+  const { previewNote, setSpeed: setPlaybackSpeed, stop: stopPlayback } = playback;
+  const updateSettings = useScoreStore((state) => state.updateSettings);
   const deleteSelectedElement = useScoreStore((state) => state.deleteSelectedElement);
   const updateNoteDuration = useScoreStore((state) => state.updateNoteDuration);
   const addBarline = useScoreStore((state) => state.addBarline);
@@ -113,6 +119,36 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
   const [isScoreSettingsOpen, setScoreSettingsOpen] = useState(false);
   const [isGuestSaveDialogOpen, setGuestSaveDialogOpen] = useState(false);
   const guestAutoSaveStartedRef = useRef(false);
+
+  const handleNotePreview = useCallback(
+    (measureIndex: number, noteIndex: number) => {
+      const element = document.measures[measureIndex]?.elements[noteIndex];
+
+      if (!element || element.type !== 'note') return;
+
+      previewNote(
+        element.value,
+        Boolean(element.hasHighDot),
+        Boolean(element.hasLowDot)
+      );
+    },
+    [document.measures, previewNote]
+  );
+
+  const handleApplyPlaybackTempo = useCallback(
+    (nextTempo: number) => {
+      stopPlayback();
+      setPlaybackSpeed(1);
+      updateSettings({ tempo: nextTempo });
+      showToast(
+        t(
+          `已将谱面速度设为 ${nextTempo} BPM`,
+          `Score tempo set to ${nextTempo} BPM`
+        )
+      );
+    },
+    [setPlaybackSpeed, stopPlayback, t, updateSettings]
+  );
 
   useEffect(() => {
     setCurrentScoreId(scoreId);
@@ -411,8 +447,29 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
           <div className="hidden h-full min-h-0 w-1/3 overflow-hidden border-r border-slate-200 bg-slate-50/50 lg:block">
             <ElementPanel />
           </div>
-          <div className="h-full min-h-0 w-full overflow-hidden bg-white lg:w-2/3">
-            <ScoreCanvas exportRef={scoreExportRef} displayScale={displayScale} />
+          <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white lg:w-2/3">
+            <EditorPlaybackBar
+              status={playback.status}
+              canPlay={playback.canPlay}
+              speed={playback.speed}
+              tempo={playback.tempo}
+              voiceMode={playback.voiceMode}
+              onToggle={playback.toggle}
+              onStop={playback.stop}
+              onSpeedChange={playback.setSpeed}
+              onVoiceModeChange={playback.setVoiceMode}
+              onApplyTempo={handleApplyPlaybackTempo}
+            />
+            <div className="min-h-0 flex-1">
+              <ScoreCanvas
+                exportRef={scoreExportRef}
+                displayScale={displayScale}
+                playingPosition={
+                  !isExporting && playback.status === 'playing' ? playback.position : null
+                }
+                onNotePreview={handleNotePreview}
+              />
+            </div>
           </div>
         </div>
       </div>

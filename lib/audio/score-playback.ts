@@ -93,7 +93,7 @@ export function normalizeKeySignature(value: unknown): KeySignature {
 
 export function normalizeTempo(value: unknown): number {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? value : 120;
-  return Math.min(240, Math.max(40, Math.round(numeric)));
+  return Math.min(300, Math.max(40, Math.round(numeric)));
 }
 
 export function getDurationBeats(

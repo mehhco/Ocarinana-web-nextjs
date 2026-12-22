@@ -83,12 +83,13 @@ test('指法表的音名换算与谱面一致', () => {
   assert.ok(Math.abs(getFingeringNoteFrequency('1', 'high', 'C') - 1046.5023) < 0.01);
 });
 
-test('设置值兜底：非法调号回落到 C，速度限制在 40–240', () => {
+test('设置值兜底：非法调号回落到 C，速度限制在 40–300', () => {
   assert.equal(normalizeKeySignature('D'), 'C');
   assert.equal(normalizeKeySignature('G'), 'G');
   assert.equal(normalizeTempo(undefined), 120);
   assert.equal(normalizeTempo(20), 40);
-  assert.equal(normalizeTempo(999), 240);
+  assert.equal(normalizeTempo(300), 300);
+  assert.equal(normalizeTempo(999), 300);
 });
 
 test('时间线：休止符占时间，增时线并入前一个音', () => {

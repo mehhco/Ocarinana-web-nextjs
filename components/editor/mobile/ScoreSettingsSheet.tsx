@@ -3,6 +3,7 @@
 import { useScoreStore } from '../hooks/useScoreStore';
 import { KEY_SIGNATURE_OPTIONS, TIME_SIGNATURE_OPTIONS, getInstrumentLabel } from '../lib/constants';
 import { MobileSheet } from './MobileSheet';
+import { TempoInput } from '../core/TempoInput';
 import { useEditorLocale, useEditorT } from '../i18n/editor-locale';
 import type { KeySignature, TimeSignature } from '@/lib/editor/types';
 
@@ -68,16 +69,12 @@ export function ScoreSettingsSheet({ open, onClose }: ScoreSettingsSheetProps) {
 
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
           <Field label={t('速度', 'Tempo')}>
-            <input
-              type="number"
+            <TempoInput
               min={40}
               max={300}
               className={INPUT_CLASS}
               value={document.settings.tempo}
-              onChange={(event) => {
-                const tempo = Number.parseInt(event.target.value, 10);
-                if (Number.isFinite(tempo)) updateSettings({ tempo: Math.min(300, Math.max(40, tempo)) });
-              }}
+              onValueChange={(tempo) => updateSettings({ tempo })}
             />
           </Field>
           <label className="flex h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-700">

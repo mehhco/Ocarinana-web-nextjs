@@ -26,6 +26,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useScoreStore } from '../hooks/useScoreStore';
 import { ScoreScaleControl } from './ScoreScaleControl';
+import { TempoInput } from './TempoInput';
 import { useEditorT } from '../i18n/editor-locale';
 import type { KeySignature, TimeSignature } from '@/lib/editor/types';
 
@@ -188,14 +189,8 @@ export const Toolbar = memo(function Toolbar({
   );
 
   const handleTempoChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const nextTempo = Number.parseInt(event.target.value, 10);
-
-      if (!Number.isFinite(nextTempo)) {
-        return;
-      }
-
-      updateSettings({ tempo: Math.min(300, Math.max(40, nextTempo)) });
+    (tempo: number) => {
+      updateSettings({ tempo });
     },
     [updateSettings]
   );
@@ -330,13 +325,11 @@ export const Toolbar = memo(function Toolbar({
                 {document.settings.showTempo !== false && (
                   <>
                     <span className="text-sm font-semibold leading-none text-slate-500">♩</span>
-                    <Input
-                      type="number"
+                    <TempoInput
                       min={40}
                       max={300}
-                      step={1}
                       value={document.settings.tempo}
-                      onChange={handleTempoChange}
+                      onValueChange={handleTempoChange}
                       aria-label={t('速度', 'Tempo')}
                       className="h-8 w-16 rounded-full border-slate-200 bg-slate-50 px-2 text-center text-xs shadow-sm focus:border-indigo-500 focus:bg-white"
                     />
