@@ -7,6 +7,7 @@ import { Toolbar } from './Toolbar';
 import { ElementPanel } from './ElementPanel';
 import { ScoreCanvas } from './ScoreCanvas';
 import { EditorPlaybackBar } from './EditorPlaybackBar';
+import { TonalityDialog } from './TonalityDialog';
 import { MobileEditorHeader } from '../mobile/MobileEditorHeader';
 import { MobileNoteBar } from '../mobile/MobileNoteBar';
 import { MobileToolSheet } from '../mobile/MobileToolSheet';
@@ -18,6 +19,7 @@ import { GuestSaveDialog } from '../overlay/GuestSaveDialog';
 import { EDITOR_SCORE_DISPLAY_SCALE_STORAGE_KEY, useScoreDisplayScale } from '../hooks/useScoreDisplayScale';
 import { shouldCreateNewScoreInCloud } from '@/lib/editor/cloud-save-policy';
 import { clearGuestDraft, hasScoreContent, markGuestDraftPendingCloudSave } from '@/lib/editor/guest-draft';
+import { resolveTonalityAtPosition } from '@/lib/editor/tonality';
 import {
   BARLINE_SHORTCUTS,
   DURATION_SHORTCUTS,
@@ -117,8 +119,34 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
   const [displayScale, setDisplayScale] = useScoreDisplayScale(EDITOR_SCORE_DISPLAY_SCALE_STORAGE_KEY);
   const [isMobileToolSheetOpen, setMobileToolSheetOpen] = useState(false);
   const [isScoreSettingsOpen, setScoreSettingsOpen] = useState(false);
+  const [isTonalityEditorOpen, setTonalityEditorOpen] = useState(false);
+  const [tonalityEditingTarget, setTonalityEditingTarget] = useState<'initial' | string | undefined>();
   const [isGuestSaveDialogOpen, setGuestSaveDialogOpen] = useState(false);
   const guestAutoSaveStartedRef = useRef(false);
+
+  const handleRequestTonalityEditor = useCallback((target?: 'initial' | string) => {
+    setTonalityEditingTarget(target);
+    setTonalityEditorOpen(true);
+  }, []);
+
+  const handleAddTonalitySwitch = useCallback(() => {
+    const store = useScoreStore.getState();
+    const beforeCount = store.document.keyChanges?.length ?? 0;
+    const changeId = store.addTonalityChangeAfterCursor();
+    if (!changeId) {
+      showToast(t('请先写一个音符，再点击“切换调号”', 'Add a note first, then click “Switch key”.'));
+      return;
+    }
+
+    const afterCount = useScoreStore.getState().document.keyChanges?.length ?? 0;
+    setTonalityEditingTarget(changeId);
+    setTonalityEditorOpen(true);
+    showToast(
+      afterCount > beforeCount
+        ? t('已插入新的调号切换，点新的调号即刻生效', 'New key switch inserted. Pick its new key to apply it.')
+        : t('这里已有调号切换，已为你打开', 'A key switch already starts here; opened it.')
+    );
+  }, [t]);
 
   const handleNotePreview = useCallback(
     (measureIndex: number, noteIndex: number) => {
@@ -126,13 +154,16 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
 
       if (!element || element.type !== 'note') return;
 
+      const tone = resolveTonalityAtPosition(document, measureIndex, noteIndex);
       previewNote(
         element.value,
         Boolean(element.hasHighDot),
-        Boolean(element.hasLowDot)
+        Boolean(element.hasLowDot),
+        undefined,
+        tone.keySignature
       );
     },
-    [document.measures, previewNote]
+    [document, previewNote]
   );
 
   const handleApplyPlaybackTempo = useCallback(
@@ -439,6 +470,7 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
           onExportImage={handleExportImage}
           onSave={handleManualSave}
           onDisplayScaleChange={setDisplayScale}
+          onAddTonalitySwitch={handleAddTonalitySwitch}
         />
       </div>
 
@@ -468,6 +500,8 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
                   !isExporting && playback.status === 'playing' ? playback.position : null
                 }
                 onNotePreview={handleNotePreview}
+                onRequestTonalityEditor={handleRequestTonalityEditor}
+                onAddTonalitySwitch={handleAddTonalitySwitch}
               />
             </div>
           </div>
@@ -477,6 +511,11 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
       <MobileNoteBar onOpenTools={() => setMobileToolSheetOpen(true)} />
       <MobileToolSheet open={isMobileToolSheetOpen} onClose={() => setMobileToolSheetOpen(false)} />
       <ScoreSettingsSheet open={isScoreSettingsOpen} onClose={() => setScoreSettingsOpen(false)} />
+      <TonalityDialog
+        open={isTonalityEditorOpen}
+        initialTarget={tonalityEditingTarget}
+        onClose={() => setTonalityEditorOpen(false)}
+      />
       <GuestSaveDialog
         open={isGuestSaveDialogOpen}
         draftSavedToDevice={guestDraftStatus !== 'unavailable'}

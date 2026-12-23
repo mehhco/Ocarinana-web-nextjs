@@ -28,20 +28,8 @@ import { useScoreStore } from '../hooks/useScoreStore';
 import { ScoreScaleControl } from './ScoreScaleControl';
 import { TempoInput } from './TempoInput';
 import { useEditorT } from '../i18n/editor-locale';
+import { KEY_SIGNATURE_OPTIONS, TIME_SIGNATURE_OPTIONS } from '../lib/constants';
 import type { KeySignature, TimeSignature } from '@/lib/editor/types';
-
-const KEY_SIGNATURE_OPTIONS: { value: KeySignature; label: string }[] = [
-  { value: 'C', label: '1=C' },
-  { value: 'F', label: '1=F' },
-  { value: 'G', label: '1=G' },
-];
-
-const TIME_SIGNATURE_OPTIONS: { value: TimeSignature; label: string }[] = [
-  { value: '2/4', label: '2/4' },
-  { value: '3/4', label: '3/4' },
-  { value: '4/4', label: '4/4' },
-  { value: '6/8', label: '6/8' },
-];
 
 const TOOL_BUTTON_CLASS =
   'h-8 gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-slate-600 shadow-sm transition-colors hover:bg-white hover:text-indigo-600';
@@ -65,6 +53,7 @@ interface ToolbarProps {
   onExportImage: () => void;
   onSave: () => void;
   onDisplayScaleChange: (value: number) => void;
+  onAddTonalitySwitch?: () => void;
 }
 
 function ToolbarField({
@@ -127,6 +116,7 @@ export const Toolbar = memo(function Toolbar({
   onExportImage,
   onSave,
   onDisplayScaleChange,
+  onAddTonalitySwitch,
 }: ToolbarProps) {
   const document = useScoreStore((state) => state.document);
   const updateTitle = useScoreStore((state) => state.updateTitle);
@@ -137,6 +127,7 @@ export const Toolbar = memo(function Toolbar({
   const canUndo = useScoreStore((state) => state.canUndo);
   const canRedo = useScoreStore((state) => state.canRedo);
   const isExporting = useScoreStore((state) => state.isExporting);
+  const hasTonalityChanges = (document.keyChanges?.length ?? 0) > 0;
   const t = useEditorT();
 
   const handleTitleChange = useCallback(
@@ -281,9 +272,11 @@ export const Toolbar = memo(function Toolbar({
                     ? t('六孔', '6-hole')
                     : t('十二孔', '12-hole')}
                 </span>
-                <span className="text-[11px] font-medium text-slate-500">{t('调号', 'Key')}</span>
+                <span className="text-[11px] font-medium text-slate-500">
+                  {hasTonalityChanges ? t('起始调号', 'Start key') : t('调号', 'Key')}
+                </span>
                 <Select value={document.settings.keySignature} onValueChange={handleKeySignatureChange}>
-                  <SelectTrigger className={cn(SELECT_TRIGGER_CLASS, 'w-16')}>
+                  <SelectTrigger className={cn(SELECT_TRIGGER_CLASS, 'w-20')}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -294,6 +287,16 @@ export const Toolbar = memo(function Toolbar({
                     ))}
                   </SelectContent>
                 </Select>
+                {onAddTonalitySwitch && (
+                  <button
+                    type="button"
+                    onClick={onAddTonalitySwitch}
+                    className="hidden h-8 shrink-0 rounded-full border border-sky-300 bg-sky-50 px-2.5 text-[11px] font-semibold text-sky-800 shadow-sm transition-colors hover:border-sky-400 hover:bg-sky-100 2xl:inline-flex 2xl:items-center"
+                    title={t('在当前所选音之后插入调号切换', 'Insert a key switch after the selected note')}
+                  >
+                    ＋ {t('切换调号', 'Switch key')}
+                  </button>
+                )}
               </div>
 
               <div className="hidden shrink-0 items-center gap-1.5 xl:flex">

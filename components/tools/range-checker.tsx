@@ -234,7 +234,7 @@ export function RangeChecker({ scores }: { scores: RangeCheckScore[] }) {
           </div>
           <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-slate-400">
             当前区间 {getRangeText(manualNotes)}（{manualNotes.length} 个自然音级）。手动输入按自然音级估算，
-            不含 #6 / b7；选站内曲谱时会按谱面实际出现的音逐音判断。
+            不含升降音；选站内曲谱时会按谱面实际出现的音逐音判断。
           </p>
         </div>
       )}

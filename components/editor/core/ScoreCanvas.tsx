@@ -13,20 +13,25 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { PlusIcon } from '@/components/ui/icons';
 import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useScoreStore } from '../hooks/useScoreStore';
-import { DEFAULT_PRODUCER, getInstrumentLabel } from '../lib/constants';
+import { DEFAULT_PRODUCER, formatFingeringSystemLabel, getInstrumentLabel } from '../lib/constants';
 import { getNormalizedScoreDisplayScale } from '../hooks/useScoreDisplayScale';
 import { getFingeringUrl } from '../lib/fingeringMap';
 import { getScoreElementHighlightClassName } from '../lib/scoreElementHighlight';
 import { getLowDotOffsetTop } from '../lib/scoreLowDot';
+import { buildElementTonalityMap, formatKeySignatureLabel, formatTonalityHintBadge, getEffectiveFingeringKey, getTonalityHints, hasAdvancedTonality } from '@/lib/editor/tonality';
+import { formatNoteValue } from '@/lib/editor/note-values';
+import { getTupletGroupsForMeasure } from '@/lib/editor/tuplets';
 import { useEditorT } from '../i18n/editor-locale';
 import { LyricsInput } from '../overlay/LyricsInput';
-import type { Beam, Duration, ExpressionMark, InstrumentType, KeySignature, Lyric, LyricLine, Measure, ScoreElement, ScoreSection, Tie } from '@/lib/editor/types';
+import type { Beam, Duration, ExpressionMark, FingeringSystem, InstrumentType, Lyric, LyricLine, Measure, ScoreElement, ScoreSection, Tie, TupletGroup } from '@/lib/editor/types';
+import type { EffectiveTonality, TonalityHint } from '@/lib/editor/tonality';
 
 interface NotePosition {
   measureIndex: number;
@@ -43,6 +48,10 @@ interface ScoreCanvasProps {
   playingPosition?: { measureIndex: number; noteIndex: number } | null;
   /** 点击音符时触发（用于试听） */
   onNotePreview?: (measureIndex: number, noteIndex: number) => void;
+  /** 点击调性提示时打开轻量编辑器（只读/导出时不传） */
+  onRequestTonalityEditor?: (target?: 'initial' | string) => void;
+  /** 在当前选中音之后（未选中则为谱尾）直接创建一处新的调号切换 */
+  onAddTonalitySwitch?: () => void;
 }
 
 function createScoreScaleStyle(displayScale: number): CSSProperties {
@@ -357,9 +366,7 @@ function renderBarlineSymbol(element: ScoreElement) {
 }
 
 function renderNoteValue(value: string) {
-  if (value === 'b7') return '♭7';
-  if (value === '#6') return '#6';
-  return value;
+  return formatNoteValue(value);
 }
 
 function buildNotePositions(measures: Measure[]): NotePosition[] {
@@ -460,7 +467,7 @@ interface NoteElementProps {
   isPlaying?: boolean;
   isBeamPreview: boolean;
   instrumentType: InstrumentType;
-  keySignature: KeySignature;
+  fingeringKey: FingeringSystem;
   showFingering: boolean;
   showLyrics: boolean;
   measureElements: ScoreElement[];
@@ -489,7 +496,7 @@ const NoteElementComponent = memo(function NoteElementComponent({
   isPlaying = false,
   isBeamPreview,
   instrumentType,
-  keySignature,
+  fingeringKey,
   showFingering,
   showLyrics,
   measureElements,
@@ -513,7 +520,7 @@ const NoteElementComponent = memo(function NoteElementComponent({
     const durationLineCount = getDurationLineCount(element.duration);
     const hasDurationLines = durationLineCount > 0;
     const fingeringUrl = showFingering
-      ? getFingeringUrl(keySignature, element.value, element.hasHighDot || false, element.hasLowDot || false, instrumentType)
+      ? getFingeringUrl(fingeringKey, element.value, element.hasHighDot || false, element.hasLowDot || false, instrumentType)
       : null;
     const tieSegmentPositions = getTieSegmentPositions(ties, measureIndex, noteIndex);
     const isInDurationBeam = isPositionInDurationBeam(beams, measureIndex, noteIndex);
@@ -740,13 +747,19 @@ interface MeasureProps {
   playingNoteIndex?: number | null;
   onNotePreview?: (noteIndex: number) => void;
   instrumentType: InstrumentType;
-  keySignature: KeySignature;
+  tonalityByElementId: ReadonlyMap<string, EffectiveTonality>;
+  tonalityHintsByElementId: ReadonlyMap<string, TonalityHint>;
+  tonalityEndHintsByMeasureId: ReadonlyMap<string, TonalityHint[]>;
+  initialFingeringKey: FingeringSystem;
+  onRequestTonalityEditor?: (target?: 'initial' | string) => void;
   showFingering: boolean;
   showLyrics: boolean;
   showSecondLyricLine: boolean;
   durationSlotLineCount: number;
   beams: Beam[];
   ties: Tie[];
+  tupletGroups: TupletGroup[];
+  onRemoveTupletGroup?: (groupId: string) => void;
   beamStartPosition: { measureIndex: number; noteIndex: number } | null;
   tieStartPosition: { measureIndex: number; noteIndex: number } | null;
   isBeamMode: boolean;
@@ -790,13 +803,19 @@ const MeasureComponent = memo(function MeasureComponent({
   playingNoteIndex = null,
   onNotePreview,
   instrumentType,
-  keySignature,
+  tonalityByElementId,
+  tonalityHintsByElementId,
+  tonalityEndHintsByMeasureId,
+  initialFingeringKey,
+  onRequestTonalityEditor,
   showFingering,
   showLyrics,
   showSecondLyricLine,
   durationSlotLineCount,
   beams,
   ties,
+  tupletGroups,
+  onRemoveTupletGroup,
   beamStartPosition,
   tieStartPosition,
   isBeamMode,
@@ -874,15 +893,49 @@ const MeasureComponent = memo(function MeasureComponent({
     );
   };
 
-  return (
-    <div className="flex w-full flex-wrap items-start px-[var(--score-measure-px)] py-[var(--score-measure-py)]">
-      {measure.elements.map((element, noteIndex) => {
+  const renderTonalityHint = (hint: TonalityHint) => {
+    const label = `${formatKeySignatureLabel(hint.keySignature)} · ${formatFingeringSystemLabel(hint.fingeringKey)}调指法`;
+    const hintText = formatTonalityHintBadge(hint.index);
+    const canEdit = !readOnly && !isExporting && Boolean(onRequestTonalityEditor);
+    const content = (
+      <span className={cn(
+        'inline-flex items-center rounded px-0.5 py-0.5 font-serif text-[11px] font-semibold leading-none text-slate-600',
+        canEdit && 'cursor-pointer hover:bg-sky-50 hover:text-sky-700'
+      )}>
+        {hintText}
+      </span>
+    );
+
+    return (
+      <div
+        key={`tonality-${hint.id}`}
+        className="relative flex flex-shrink-0 items-center self-stretch pr-0.5"
+        aria-label={`调性提示 ${hintText}：${label}`}
+        title={`${hintText} ${label}`}
+      >
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={() => onRequestTonalityEditor?.(hint.kind === 'initial' ? 'initial' : hint.changeId)}
+            aria-label={`编辑调性提示 ${hintText}：${label}`}
+          >
+            {content}
+          </button>
+        ) : content}
+      </div>
+    );
+  };
+
+  const renderElementNode = (element: ScoreElement, noteIndex: number) => {
         const positionKey = createPositionKey(measureIndex, noteIndex);
         const section = sectionByElementId.get(element.id);
+        const tonality = tonalityByElementId.get(element.id);
+        const tonalityHint = tonalityHintsByElementId.get(element.id);
 
         return (
           <div key={element.id} className="flex flex-shrink-0 items-start">
             {section && renderSectionMarker(section, noteIndex)}
+            {tonalityHint && renderTonalityHint(tonalityHint)}
             <NoteElementComponent
               element={element}
             measureIndex={measureIndex}
@@ -901,7 +954,7 @@ const MeasureComponent = memo(function MeasureComponent({
               )
             }
             instrumentType={instrumentType}
-            keySignature={keySignature}
+            fingeringKey={tonality?.fingeringKey ?? initialFingeringKey}
             showFingering={showFingering}
             showLyrics={showLyrics}
             measureElements={measure.elements}
@@ -967,8 +1020,72 @@ const MeasureComponent = memo(function MeasureComponent({
             />
           </div>
         );
-      })}
+  };
+
+  const renderTupletBracket = (group: TupletGroup) => {
+    const editable = !readOnly && !isExporting && Boolean(onRemoveTupletGroup);
+    return (
+      <div
+        className="pointer-events-none absolute inset-x-0 flex flex-col items-center"
+        style={{ top: '-0.95rem' }}
+        aria-label={`连音组 ${group.actualNotes}:${group.normalNotes}`}
+      >
+        {editable ? (
+          <button
+            type="button"
+            onClick={() => onRemoveTupletGroup?.(group.id)}
+            className="pointer-events-auto relative z-10 rounded px-1.5 py-0.5 text-[9px] font-semibold leading-none text-slate-500 hover:bg-red-50 hover:text-red-600"
+            title="点击移除连音组"
+          >
+            {group.actualNotes}
+          </button>
+        ) : (
+          <span className="bg-white px-1 text-[9px] font-semibold leading-none text-slate-500">
+            {group.actualNotes}
+          </span>
+        )}
+        <div className="h-1.5 w-full rounded-t-sm border-x border-t border-slate-400" />
+      </div>
+    );
+  };
+
+  const renderTupletBracketForRender = renderTupletBracket;
+  const tupletGroupsThisMeasure = getTupletGroupsForMeasure(tupletGroups, measureIndex);
+  const tupletStartByIndex = new Map(tupletGroupsThisMeasure.map((group) => [group.startNoteIndex, group]));
+  const renderedElements: ReactNode[] = [];
+
+  for (let noteIndexCursor = 0; noteIndexCursor < measure.elements.length;) {
+    const group = tupletStartByIndex.get(noteIndexCursor);
+    if (group) {
+      const count = group.endNoteIndex - group.startNoteIndex + 1;
+      const groupedElements = measure.elements.slice(noteIndexCursor, noteIndexCursor + count);
+      if (groupedElements.length === count) {
+        renderedElements.push(
+          <div key={`tuplet-${group.id}`} className="relative flex flex-shrink-0 items-start">
+            {groupedElements.map((groupElement, offset) =>
+              renderElementNode(groupElement, noteIndexCursor + offset)
+            )}
+            {renderTupletBracketForRender(group)}
+          </div>
+        );
+        noteIndexCursor += count;
+        continue;
+      }
+    }
+    renderedElements.push(renderElementNode(measure.elements[noteIndexCursor], noteIndexCursor));
+    noteIndexCursor += 1;
+  }
+
+  return (
+    <div
+      className="flex w-full flex-wrap items-start px-[var(--score-measure-px)] py-[var(--score-measure-py)]"
+      style={tupletGroupsThisMeasure.length > 0
+        ? { paddingTop: 'calc(var(--score-measure-py) + 0.85rem)', rowGap: '1rem' }
+        : undefined}
+    >
+      {renderedElements}
       {lineEndSection && renderSectionMarker(lineEndSection, Math.max(0, measure.elements.length - 1))}
+      {(tonalityEndHintsByMeasureId.get(measure.id) ?? []).map((hint) => renderTonalityHint(hint))}
     </div>
   );
 });
@@ -981,6 +1098,8 @@ export function ScoreCanvas({
   showFingeringOverride,
   playingPosition = null,
   onNotePreview,
+  onRequestTonalityEditor,
+  onAddTonalitySwitch,
 }: ScoreCanvasProps) {
   const scoreDoc = useScoreStore((state) => state.document);
   const selectedMeasureIndex = useScoreStore((state) => state.selectedMeasureIndex);
@@ -999,6 +1118,7 @@ export function ScoreCanvas({
   const startTie = useScoreStore((state) => state.startTie);
   const endTie = useScoreStore((state) => state.endTie);
   const cancelTieMode = useScoreStore((state) => state.cancelTieMode);
+  const removeTupletGroup = useScoreStore((state) => state.removeTupletGroup);
   const updateLyrics = useScoreStore((state) => state.updateLyrics);
   const updateLyricsBatch = useScoreStore((state) => state.updateLyricsBatch);
   const activeLyricLine = useScoreStore((state) => state.activeLyricLine);
@@ -1063,6 +1183,33 @@ export function ScoreCanvas({
 
     return map;
   }, [scoreDoc.sections]);
+  const tonalityByElementId = useMemo(
+    () => buildElementTonalityMap(scoreDoc),
+    [scoreDoc]
+  );
+  const tonalityHints = useMemo(() => getTonalityHints(scoreDoc), [scoreDoc]);
+  const tonalityHintsByElementId = useMemo(() => {
+    const map = new Map<string, TonalityHint>();
+    tonalityHints.forEach((hint) => {
+      if (hint.anchorElementId) map.set(hint.anchorElementId, hint);
+    });
+    return map;
+  }, [tonalityHints]);
+  const tonalityEndHintsByMeasureId = useMemo(() => {
+    const map = new Map<string, TonalityHint[]>();
+    tonalityHints.forEach((hint) => {
+      if (hint.anchorElementId !== null || hint.measureIndex === null) return;
+      const measure = scoreDoc.measures[hint.measureIndex];
+      if (!measure) return;
+      const list = map.get(measure.id) ?? [];
+      list.push(hint);
+      map.set(measure.id, list);
+    });
+    return map;
+  }, [tonalityHints, scoreDoc.measures]);
+  const initialFingeringKey = getEffectiveFingeringKey(scoreDoc.settings);
+  const hasTonalityHints = tonalityHints.length > 0;
+  const hasAdvancedScoreTonality = hasAdvancedTonality(scoreDoc);
   const playbackSectionLabels = useMemo(() => {
     const sectionById = new Map(scoreDoc.sections.map((section) => [section.id, section]));
     return scoreDoc.playbackOrder.flatMap((sectionId) => {
@@ -1488,7 +1635,8 @@ export function ScoreCanvas({
           <div className="mt-3 grid grid-cols-[minmax(220px,1fr)_minmax(220px,1fr)] gap-4">
             <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-left text-[11px] leading-5 text-slate-500">
               <span>
-                {t('调号:', 'Key:')} <span className="font-medium text-slate-700">1={scoreDoc.settings.keySignature}</span>
+                {t(hasTonalityHints ? '起始调号:' : '调号:', hasTonalityHints ? 'Start key:' : 'Key:')}{' '}
+                <span className="font-medium text-slate-700">{formatKeySignatureLabel(scoreDoc.settings.keySignature)}</span>
               </span>
               <span>
                 {t('拍号:', 'Time:')} <span className="font-medium text-slate-700">{scoreDoc.settings.timeSignature}</span>
@@ -1498,10 +1646,38 @@ export function ScoreCanvas({
                   {t('速度:', 'Tempo:')} <span className="font-medium text-slate-700">♩ {scoreDoc.settings.tempo}</span>
                 </span>
               )}
-              <span className="w-full font-medium text-slate-700">
-                {t(
-                  `${getInstrumentLabel(scoreDoc.settings.instrumentType)}${scoreDoc.settings.keySignature}调指法`,
-                  `${scoreDoc.settings.instrumentType === '6-hole' ? '6-hole' : '12-hole'} ocarina fingering · key ${scoreDoc.settings.keySignature}`
+              <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 font-medium text-slate-700">
+                {!hasAdvancedScoreTonality && (
+                  !readOnly && !isExporting && onRequestTonalityEditor ? (
+                    <button
+                      type="button"
+                      onClick={() => onRequestTonalityEditor('initial')}
+                      className="-mx-1 inline-flex items-center rounded px-1 py-0.5 text-left underline decoration-slate-300 decoration-dotted underline-offset-2 transition-colors hover:bg-sky-50 hover:text-sky-700"
+                      title={t('修改起始调号与指法', 'Edit the starting key and fingering')}
+                    >
+                      {t(
+                        `${getInstrumentLabel(scoreDoc.settings.instrumentType)}${formatFingeringSystemLabel(initialFingeringKey)}调指法`,
+                        `${scoreDoc.settings.instrumentType === '6-hole' ? '6-hole' : '12-hole'} ocarina fingering · ${initialFingeringKey}`
+                      )}
+                    </button>
+                  ) : (
+                    <span>
+                      {t(
+                      `${getInstrumentLabel(scoreDoc.settings.instrumentType)}${formatFingeringSystemLabel(initialFingeringKey)}调指法`,
+                        `${scoreDoc.settings.instrumentType === '6-hole' ? '6-hole' : '12-hole'} ocarina fingering · ${initialFingeringKey}`
+                      )}
+                    </span>
+                  )
+                )}
+                {!readOnly && !isExporting && onAddTonalitySwitch && (
+                  <button
+                    type="button"
+                    onClick={onAddTonalitySwitch}
+                    className="inline-flex items-center rounded-md border border-sky-300 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-800 transition-colors hover:border-sky-400 hover:bg-sky-100 2xl:hidden"
+                    title={t('在选中音之后插入切换；未选中时加在谱尾', 'Insert a switch after the selected note; appended at the end if none is selected')}
+                  >
+                    {t('＋ 切换调号', '＋ Switch key')}
+                  </button>
                 )}
               </span>
               {playbackSectionLabels.length > 0 && (
@@ -1574,13 +1750,19 @@ export function ScoreCanvas({
                         : undefined
                     }
                     instrumentType={scoreDoc.settings.instrumentType}
-                    keySignature={scoreDoc.settings.keySignature}
+                    tonalityByElementId={tonalityByElementId}
+                    tonalityHintsByElementId={tonalityHintsByElementId}
+                    tonalityEndHintsByMeasureId={tonalityEndHintsByMeasureId}
+                    initialFingeringKey={initialFingeringKey}
+                    onRequestTonalityEditor={onRequestTonalityEditor}
                     showFingering={showFingering}
                     showLyrics={showLyrics}
                     showSecondLyricLine={showSecondLyricLine}
                     durationSlotLineCount={durationSlotLineCount}
                     beams={scoreDoc.beams || []}
                     ties={scoreDoc.ties || []}
+                    tupletGroups={scoreDoc.tupletGroups ?? []}
+                    onRemoveTupletGroup={removeTupletGroup}
                     beamStartPosition={isExporting || readOnly ? null : beamStartPosition}
                     tieStartPosition={isExporting || readOnly ? null : tieStartPosition}
                     isBeamMode={!readOnly && !isExporting && isBeamMode}
@@ -1610,6 +1792,31 @@ export function ScoreCanvas({
               );
             })}
           </div>
+          {tonalityHints.length > 0 && (
+            <div className="mt-1.5 space-y-0.5 border-t border-slate-200 pt-1.5 text-[11px] leading-4 text-slate-500">
+              {tonalityHints.map((hint) => {
+                const hintTarget = hint.kind === 'initial' ? 'initial' : hint.changeId;
+                const canEditHint = !readOnly && !isExporting && Boolean(onRequestTonalityEditor && hintTarget);
+                const hintLabel = t(
+                  `${formatTonalityHintBadge(hint.index)} ${formatKeySignatureLabel(hint.keySignature)} · ${formatFingeringSystemLabel(hint.fingeringKey)}调指法`,
+                  `${formatTonalityHintBadge(hint.index)} ${formatKeySignatureLabel(hint.keySignature)} · ${hint.fingeringKey} fingering`
+                );
+                return canEditHint ? (
+                  <button
+                    key={`tonality-footnote-${hint.id}`}
+                    type="button"
+                    onClick={() => onRequestTonalityEditor?.(hintTarget)}
+                    className="-mx-1 block rounded px-1 text-left underline decoration-slate-300 decoration-dotted underline-offset-2 transition-colors hover:bg-sky-50 hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                    title={t('点击修改这处调性提示', 'Click to edit this tonality hint')}
+                  >
+                    {hintLabel}
+                  </button>
+                ) : (
+                  <div key={`tonality-footnote-${hint.id}`}>{hintLabel}</div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

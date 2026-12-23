@@ -1,3 +1,5 @@
+import { parseNoteValue } from '../editor/note-values.ts';
+
 export type SolfegeSyllable = 'do' | 're' | 'mi' | 'fa' | 'sol' | 'la' | 'si';
 
 export type PlaybackVoiceMode = 'tone' | 'solfege';
@@ -66,7 +68,7 @@ export const SOLFEGE_PROFILES: Record<SolfegeSyllable, SolfegeProfile> = {
   },
 };
 
-const SYLLABLE_BY_NOTE: Record<string, SolfegeSyllable> = {
+const SYLLABLE_BY_DEGREE: Record<string, SolfegeSyllable> = {
   '1': 'do',
   '2': 're',
   '3': 'mi',
@@ -74,10 +76,9 @@ const SYLLABLE_BY_NOTE: Record<string, SolfegeSyllable> = {
   '5': 'sol',
   '6': 'la',
   '7': 'si',
-  b7: 'si',
-  '#6': 'la',
 };
 
 export function getSolfegeSyllable(noteValue: string): SolfegeSyllable {
-  return SYLLABLE_BY_NOTE[noteValue] ?? 'do';
+  const parsed = parseNoteValue(noteValue);
+  return parsed ? SYLLABLE_BY_DEGREE[parsed.degree] : 'do';
 }

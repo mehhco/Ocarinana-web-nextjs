@@ -1,4 +1,4 @@
-import type { InstrumentType, KeySignature } from '../editor/types';
+import type { FingeringSystem, InstrumentType } from '../editor/types';
 import {
   getNoteLabel,
   getNoteSortKey,
@@ -33,7 +33,7 @@ export interface RangeNoteOption {
 export interface RangeFitCell {
   instrumentType: InstrumentType;
   instrumentLabel: string;
-  keySignature: KeySignature;
+  keySignature: FingeringSystem;
   keyLabel: string;
   fits: boolean;
   missing: string[];
@@ -72,7 +72,7 @@ export const RANGE_INSTRUMENTS: Array<{
   { instrumentType: '12-hole', instrumentLabel: '十二孔' },
 ];
 
-export const RANGE_KEY_SIGNATURES: KeySignature[] = ['C', 'F', 'G'];
+export const RANGE_KEY_SIGNATURES: FingeringSystem[] = ['C', 'F', 'G'];
 
 export function getRangeNoteOption(id: string): RangeNoteOption | null {
   return RANGE_NOTE_OPTIONS.find((option) => option.id === id) ?? null;

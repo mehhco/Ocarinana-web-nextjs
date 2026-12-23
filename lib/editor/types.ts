@@ -2,15 +2,48 @@
  * Editor data types for the score editor.
  */
 
-export type NoteValue = '1' | '2' | '3' | '4' | '5' | '6' | '7' | 'b7' | '#6';
+export const NOTE_VALUES = [
+  '1', '2', '3', '4', '5', '6', '7',
+  '#1', '#2', '#3', '#4', '#5', '#6', '#7',
+  'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7',
+] as const;
+
+export type NoteValue = (typeof NOTE_VALUES)[number];
+
+/** 1–7 scale degree and an optional sharp/flat, used to parse and transpose notes. */
+export type NoteDegree = '1' | '2' | '3' | '4' | '5' | '6' | '7';
+
+export type NoteAccidental = '' | '#' | 'b';
 
 export type Duration = '1' | '1/2' | '1/4' | '1/8' | '1/16' | '1/32';
 
-export type KeySignature = 'C' | 'F' | 'G';
+export const KEY_SIGNATURE_VALUES = [
+  'C',
+  'C#',
+  'D',
+  'Eb',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'Ab',
+  'A',
+  'Bb',
+  'B',
+] as const;
+
+export type KeySignature = (typeof KEY_SIGNATURE_VALUES)[number];
+
+/** The fingering system is separate from the printed/notated key. */
+export const FINGERING_SYSTEMS = ['C', 'F', 'G'] as const;
+
+export type FingeringSystem = (typeof FINGERING_SYSTEMS)[number];
 
 export type InstrumentType = '12-hole' | '6-hole';
 
-export type TimeSignature = '2/4' | '3/4' | '4/4' | '6/8';
+export const TIME_SIGNATURE_VALUES = ['2/4', '3/4', '4/4', '6/8'] as const;
+
+export type TimeSignature = (typeof TIME_SIGNATURE_VALUES)[number];
 
 export type SkinType = 'white' | 'light-beige' | 'light-blue';
 
@@ -77,6 +110,18 @@ export interface Tie {
   endNoteIndex: number;
 }
 
+export interface TupletGroup {
+  id: string;
+  startMeasureIndex: number;
+  startNoteIndex: number;
+  endMeasureIndex: number;
+  endNoteIndex: number;
+  /** Number of written notes in the group, e.g. 3 for a triplet. */
+  actualNotes: number;
+  /** Number of normal notes they replace, e.g. 2 for a 3:2 triplet. */
+  normalNotes: number;
+}
+
 export interface Lyric {
   measureIndex: number;
   noteIndex: number;
@@ -124,6 +169,26 @@ export interface ScoreSection {
   };
 }
 
+/**
+ * A tonality change starts immediately before the anchored element.
+ * `beforeElementId: null` means end of the anchored measure.
+ *
+ * `keySignature` is the notation key (also the playback tonic), while the
+ * optional `fingeringKey` selects the fingering diagrams. When `fingeringKey`
+ * is omitted, the fingering follows the key, preserving the common case.
+ */
+export interface ScoreTonalityChange {
+  id: string;
+  anchor: {
+    measureId: string;
+    beforeElementId: string | null;
+    /** If set, the change starts after this element (before the following one). */
+    afterElementId?: string;
+  };
+  keySignature: KeySignature;
+  fingeringKey?: FingeringSystem;
+}
+
 export interface ScoreDocument {
   version: string;
   scoreId: string;
@@ -136,10 +201,12 @@ export interface ScoreDocument {
   measures: Measure[];
   beams?: Beam[];
   ties?: Tie[];
+  tupletGroups?: TupletGroup[];
   expressions?: ExpressionMark[];
   lyrics: Lyric[];
   sections: ScoreSection[];
   playbackOrder: string[];
+  keyChanges?: ScoreTonalityChange[];
   settings: ScoreSettings;
   createdAt?: string;
   updatedAt?: string;
@@ -148,6 +215,8 @@ export interface ScoreDocument {
 export interface ScoreSettings {
   instrumentType: InstrumentType;
   keySignature: KeySignature;
+  /** Effective initially: falls back to keySignature when omitted. */
+  fingeringKey?: FingeringSystem;
   timeSignature: TimeSignature;
   tempo: number;
   showTempo: boolean;
@@ -179,32 +248,9 @@ export interface History {
   maxSize: number;
 }
 
-export type FingeringKey =
-  | 'b7'
-  | '#6'
-  | '1'
-  | '2'
-  | '3'
-  | '4'
-  | '5'
-  | '6'
-  | '7'
-  | '1-high'
-  | '2-high'
-  | '3-high'
-  | '4-high'
-  | '5-high'
-  | '6-high'
-  | '7-high'
-  | '1-low'
-  | '2-low'
-  | '3-low'
-  | '4-low'
-  | '5-low'
-  | '6-low'
-  | '7-low';
+export type FingeringKey = NoteValue | `${NoteValue}-high` | `${NoteValue}-low`;
 
-export type FingeringMap = Record<InstrumentType, Record<KeySignature, Partial<Record<FingeringKey, string>>>>;
+export type FingeringMap = Record<InstrumentType, Partial<Record<FingeringSystem, Partial<Record<FingeringKey, string>>>>>;
 
 export interface RenderOptions {
   container: HTMLElement;

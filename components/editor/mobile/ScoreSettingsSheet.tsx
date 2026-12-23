@@ -1,11 +1,18 @@
 'use client';
 
 import { useScoreStore } from '../hooks/useScoreStore';
-import { KEY_SIGNATURE_OPTIONS, TIME_SIGNATURE_OPTIONS, getInstrumentLabel } from '../lib/constants';
+import {
+  FINGERING_SYSTEM_OPTIONS,
+  KEY_SIGNATURE_OPTIONS,
+  TIME_SIGNATURE_OPTIONS,
+  getInstrumentLabel,
+} from '../lib/constants';
 import { MobileSheet } from './MobileSheet';
 import { TempoInput } from '../core/TempoInput';
 import { useEditorLocale, useEditorT } from '../i18n/editor-locale';
-import type { KeySignature, TimeSignature } from '@/lib/editor/types';
+import { getEffectiveFingeringKey } from '@/lib/editor/tonality';
+import { getAvailableKeySignatures } from '../lib/fingeringMap';
+import type { FingeringSystem, KeySignature, TimeSignature } from '@/lib/editor/types';
 
 interface ScoreSettingsSheetProps {
   open: boolean;
@@ -31,6 +38,14 @@ export function ScoreSettingsSheet({ open, onClose }: ScoreSettingsSheetProps) {
   const updateSettings = useScoreStore((state) => state.updateSettings);
   const locale = useEditorLocale();
   const t = useEditorT();
+  const availableFingeringValues = getAvailableKeySignatures(document.settings.instrumentType);
+  const availableFingeringOptions = FINGERING_SYSTEM_OPTIONS.filter((option) =>
+    availableFingeringValues.includes(option.value)
+  );
+  const effectiveFingeringKey = getEffectiveFingeringKey(document.settings);
+  const selectedFingeringKey = availableFingeringValues.includes(effectiveFingeringKey)
+    ? effectiveFingeringKey
+    : 'C';
 
   const instrumentLabel =
     locale === 'en'
@@ -46,14 +61,27 @@ export function ScoreSettingsSheet({ open, onClose }: ScoreSettingsSheetProps) {
           <input className={INPUT_CLASS} value={document.title} onChange={(event) => updateTitle(event.target.value)} />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('调号', 'Key')}>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label={t('谱面调号', 'Key')}>
             <select
               className={INPUT_CLASS}
               value={document.settings.keySignature}
               onChange={(event) => updateSettings({ keySignature: event.target.value as KeySignature })}
             >
               {KEY_SIGNATURE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </Field>
+          <Field label={t('指法', 'Fingering')}>
+            <select
+              className={INPUT_CLASS}
+              value={selectedFingeringKey}
+              onChange={(event) => updateSettings({ fingeringKey: event.target.value as FingeringSystem })}
+            >
+              {availableFingeringOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.label, `${option.value} fingering`)}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label={t('拍号', 'Time')}>
@@ -66,6 +94,14 @@ export function ScoreSettingsSheet({ open, onClose }: ScoreSettingsSheetProps) {
             </select>
           </Field>
         </div>
+        {(document.keyChanges?.length ?? 0) > 0 && (
+          <p className="rounded-lg bg-sky-50 px-3 py-2 text-[11px] leading-5 text-sky-800">
+            {t(
+              `谱面有 ${document.keyChanges?.length} 个调性提示。要修改它们，请点谱面的圈号或谱脚的提示文字。`,
+              `This score has ${document.keyChanges?.length} tonality hint(s). Click a circled number or footnote line to edit it.`
+            )}
+          </p>
+        )}
 
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
           <Field label={t('速度', 'Tempo')}>

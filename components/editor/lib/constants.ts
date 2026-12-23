@@ -2,7 +2,12 @@
  * 编辑器常量定义
  */
 
-import type { InstrumentType } from '@/lib/editor/types';
+import {
+  FINGERING_SYSTEMS,
+  KEY_SIGNATURE_VALUES,
+  TIME_SIGNATURE_VALUES,
+} from '../../../lib/editor/types.ts';
+import type { FingeringSystem, InstrumentType, KeySignature, TimeSignature } from '@/lib/editor/types';
 
 // ============ 陶笛类型选项 ============
 
@@ -23,20 +28,26 @@ export function getInstrumentShortLabel(instrumentType?: InstrumentType | string
 
 // ============ 调号选项 ============
 
-export const KEY_SIGNATURE_OPTIONS = [
-  { value: 'C' as const, label: '1=C' },
-  { value: 'F' as const, label: '1=F' },
-  { value: 'G' as const, label: '1=G' },
-];
+function formatKeyLabel(value: KeySignature): string {
+  return `1=${value.replace('#', '♯').replace('b', '♭')}`;
+}
+
+export const KEY_SIGNATURE_OPTIONS: { value: KeySignature; label: string }[] =
+  KEY_SIGNATURE_VALUES.map((value) => ({ value, label: formatKeyLabel(value) }));
+
+// ============ 指法选项 ============
+
+export const FINGERING_SYSTEM_OPTIONS: { value: FingeringSystem; label: string }[] =
+  FINGERING_SYSTEMS.map((value) => ({ value, label: `${formatFingeringSystemLabel(value)} 调指法` }));
+
+export function formatFingeringSystemLabel(value: FingeringSystem): string {
+  return value;
+}
 
 // ============ 拍号选项 ============
 
-export const TIME_SIGNATURE_OPTIONS = [
-  { value: '4/4' as const, label: '4/4' },
-  { value: '3/4' as const, label: '3/4' },
-  { value: '2/4' as const, label: '2/4' },
-  { value: '6/8' as const, label: '6/8' },
-];
+export const TIME_SIGNATURE_OPTIONS: { value: TimeSignature; label: string }[] =
+  TIME_SIGNATURE_VALUES.map((value) => ({ value, label: value }));
 
 // ============ 皮肤选项 ============
 

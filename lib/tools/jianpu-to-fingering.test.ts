@@ -58,11 +58,14 @@ test('无法识别的片段会单独列出，但不会影响其它音符', () =>
   assert.deepEqual(parsed.invalidTokens, ['8', 'c5']);
 });
 
-test('叠高/低音点和不支持的升降音算无效片段', () => {
+test('叠高/低音点仍算无效片段，其它升降音已支持', () => {
   const parsed = parseJianpuInput("1'' 2,, #5 b3 1',");
 
-  assert.deepEqual(parsed.notes, []);
-  assert.deepEqual(parsed.invalidTokens, ["1''", '2,,', '#5', 'b3', "1',"]);
+  assert.deepEqual(
+    parsed.notes.map((note) => [note.value, note.degree]),
+    [['#5', '♯5'], ['b3', '♭3']]
+  );
+  assert.deepEqual(parsed.invalidTokens, ["1''", '2,,', "1',"]);
 });
 
 test('支持组合高低音点并保留音符数量上限', () => {

@@ -105,6 +105,7 @@ export default async function InstrumentLandingPage({
       intro={landing.intro}
       chips={chips}
       scores={scores}
+      instrumentContext={landing.instrumentType}
       faqs={landing.faqs}
       relatedLinks={[
         { href: '/tools/ocarina-fingering', label: '陶笛指法表' },

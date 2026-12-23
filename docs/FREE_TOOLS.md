@@ -14,7 +14,7 @@
 | 陶笛调音器 | `/tools/ocarina-tuner` | 陶笛调音、在线调音器、A4=440 |
 | 六孔 / 十二孔选笛器 | `/tools/ocarina-selector` | 六孔还是十二孔、陶笛入门选哪个 |
 
-所有新页面都在 `lib/seo/public-routes.ts` 注册，会进入 sitemap 和百度主动推送清单。
+所有新页面都在 `lib/seo/public-routes.ts` 注册，会进入 sitemap 和百度「手动静态推送」清单。计划中的每日定时任务只推送最近公开的乐谱，不会自动推这些静态工具页；需要主动通知百度时，应另行做一次性静态推送。
 顶栏保留「指法表」独立入口，同时新增「工具」入口指向 `/tools`；`AppNavItem` 支持 `exact`，避免 `/tools` 在指法表页和「工具」同时高亮。
 
 ## 简谱转指法图

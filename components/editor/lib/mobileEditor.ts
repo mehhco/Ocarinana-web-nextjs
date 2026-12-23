@@ -1,4 +1,5 @@
 import type { InstrumentType, NoteValue } from '@/lib/editor/types';
+import { formatNoteValue } from '../../../lib/editor/note-values.ts';
 import { getAvailableNoteRange } from './constants.ts';
 
 export type MobilePitchRegister = 'low' | 'basic' | 'high';
@@ -22,23 +23,19 @@ function getBasicNoteValues(instrumentType: InstrumentType, keySignature: string
     : ['1', '2', '3', '4', '5', '6', 'b7'];
 }
 
-function getDegree(value: NoteValue): string {
-  if (value === 'b7') return '♭7';
-  if (value === '#6') return '♯6';
-  return value;
-}
-
 export function getMobileNoteOptions(
   register: MobilePitchRegister,
   instrumentType: InstrumentType,
   keySignature: string,
 ): MobileNoteOption[] {
   const range = getAvailableNoteRange(instrumentType, keySignature);
-  const values = register === 'basic' ? getBasicNoteValues(instrumentType, keySignature) : DEFAULT_NOTE_VALUES;
+  const values = register === 'basic'
+    ? getBasicNoteValues(instrumentType, keySignature)
+    : DEFAULT_NOTE_VALUES;
 
   return values.map((value) => ({
     value,
-    degree: getDegree(value),
+    degree: formatNoteValue(value),
     disabled: !range[register].includes(value),
   }));
 }

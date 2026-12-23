@@ -20,7 +20,7 @@ const url = absoluteUrl(JIANPU_TO_FINGERING_PATH);
 export const metadata: Metadata = {
   title: "简谱转陶笛指法图：六孔 / 十二孔，一键生成可打印指法",
   description:
-    "粘贴数字简谱，选择六孔或十二孔陶笛和 1=C/F/G 调号，立即生成逐音指法图。支持高低音点、#6、b7，点击指法卡试听，也可以直接打印练习。",
+    "粘贴数字简谱，选择六孔或十二孔陶笛和 1=C/F/G 调号，立即生成逐音指法图。支持高低音点与任意升降音，点击指法卡试听，也可以直接打印练习。",
   keywords: [
     "简谱转陶笛谱",
     "简谱转指法图",
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "简谱转陶笛指法图：六孔 / 十二孔一键生成",
     description:
-      "粘贴数字简谱，自动生成逐音指法图，支持高低音点、#6 和 b7。",
+      "粘贴数字简谱，自动生成逐音指法图，支持高低音点与任意升降音。",
   },
   alternates: {
     canonical: url,
@@ -59,7 +59,7 @@ const faqs = [
   {
     question: "高音、低音和升降音怎么输入？",
     answer:
-      "高音在数字后面加英文单引号，例如 1'；低音加英文逗号，例如 6,。本工具支持本编辑器使用的两种升降音：#6 和 b7。叠两个高音点、叠两个低音点，以及其它升降音暂不支持。",
+      "高音在数字后面加英文单引号，例如 1'；低音加英文逗号，例如 6,。支持任意 1–7 音级加 # 或 b，例如 #4、#6、b7。叠两个高音点或低音点仍不支持。",
   },
   {
     question: "为什么有些音没有指法图？",
@@ -107,7 +107,7 @@ export default async function JianpuToFingeringPage() {
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-8 text-zinc-700 md:text-lg dark:text-zinc-200">
             输入一段数字简谱，选择孔数和调号，立刻得到逐音指法图。支持高音点、低音点和
-            #6 / b7，点击指法卡可以试听，也可以打印出来贴在手边练习。
+            #4、#6、b7 等升降音，点击指法卡可以试听，也可以打印出来贴在手边练习。
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-zinc-600 dark:text-zinc-300">
             <span>2 种孔数 × 3 个调号</span>

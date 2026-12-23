@@ -7,7 +7,6 @@ import {
   getNoteFrequency,
   getNoteMidi,
   getFingeringNoteFrequency,
-  normalizeKeySignature,
   normalizeTempo,
 } from './score-playback.ts';
 
@@ -69,6 +68,9 @@ test('音高换算：1=C/F/G 与高低音点', () => {
   assert.equal(getNoteMidi('6', false, true, 'C'), 69);
   assert.equal(getNoteMidi('1', false, false, 'F'), 77);
   assert.equal(getNoteMidi('1', false, false, 'G'), 79);
+  assert.equal(getNoteMidi('1', false, false, 'D'), 74);
+  assert.equal(getNoteMidi('1', false, false, 'F#'), 78);
+  assert.equal(getNoteMidi('1', false, false, 'Bb'), 82);
   assert.equal(getNoteMidi('b7', false, false, 'C'), 82);
   assert.equal(getNoteMidi('#6', false, false, 'C'), 82);
 
@@ -83,13 +85,48 @@ test('指法表的音名换算与谱面一致', () => {
   assert.ok(Math.abs(getFingeringNoteFrequency('1', 'high', 'C') - 1046.5023) < 0.01);
 });
 
-test('设置值兜底：非法调号回落到 C，速度限制在 40–300', () => {
-  assert.equal(normalizeKeySignature('D'), 'C');
-  assert.equal(normalizeKeySignature('G'), 'G');
+test('设置值兜底：速度限制在 40–300', () => {
   assert.equal(normalizeTempo(undefined), 120);
   assert.equal(normalizeTempo(20), 40);
   assert.equal(normalizeTempo(300), 300);
   assert.equal(normalizeTempo(999), 300);
+});
+
+test('时间线在调性切换处切换音高基准，指法独立不影响音高', () => {
+  const timeline = buildScorePlaybackTimeline(
+    makeDocument({
+      measures: [{
+        id: 'm1',
+        elements: [
+          { id: 'n1', type: 'note', value: '1', duration: '1/4' },
+          { id: 'n2', type: 'note', value: '1', duration: '1/4' },
+          { id: 'n3', type: 'note', value: '1', duration: '1/4' },
+        ],
+      }],
+      settings: {
+        instrumentType: '12-hole',
+        keySignature: 'F',
+        fingeringKey: 'C',
+        timeSignature: '4/4',
+        tempo: 72,
+        showTempo: false,
+        skin: 'white',
+        showLyrics: false,
+        showFingering: true,
+      },
+      keyChanges: [
+        {
+          id: 'k1',
+          anchor: { measureId: 'm1', beforeElementId: 'n2' },
+          keySignature: 'G',
+          fingeringKey: 'F',
+        },
+      ],
+    })
+  );
+
+  assert.deepEqual(timeline.steps.map((step) => step.midi), [77, 79, 79]);
+  assert.deepEqual(timeline.steps.map((step) => step.value), ['1', '1', '1']);
 });
 
 test('时间线：休止符占时间，增时线并入前一个音', () => {

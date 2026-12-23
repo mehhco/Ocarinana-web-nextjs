@@ -12,6 +12,9 @@ import { EyeIcon, MusicIcon, SearchIcon } from "@/components/ui/icons";
 import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { BreadcrumbSchema } from "@/components/seo/structured-data";
 import { createClient } from "@/lib/supabase/server";
+import { hasTonalityChanges } from "@/lib/editor/tonality";
+import type { ScoreDocument } from "@/lib/editor/types";
+import { getInstrumentSearchFilter } from "@/lib/scores/instrument-search";
 import { SiteOwnerContact } from "../site-owner-contact";
 import {
   SITE_NAME,
@@ -134,6 +137,10 @@ export default async function ScoresSquarePage({ searchParams }: ScoresSquarePag
   const sort = params.sort || "published";
   const page = Math.max(1, Number.parseInt(params.page || "1", 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
+  const matchedInstrument =
+    instrument === "6-hole" || instrument === "12-hole" ? instrument : null;
+  const matchedInstrumentLabel =
+    matchedInstrument === "6-hole" ? "六孔" : matchedInstrument === "12-hole" ? "十二孔" : null;
 
   const supabase = await createClient();
   const authPromise = supabase.auth.getClaims();
@@ -146,10 +153,8 @@ export default async function ScoresSquarePage({ searchParams }: ScoresSquarePag
     query = query.ilike("title", `%${q}%`);
   }
 
-  if (instrument === "6-hole") {
-    query = query.eq("document->settings->>instrumentType", "6-hole");
-  } else if (instrument === "12-hole") {
-    query = query.or("document->settings->>instrumentType.eq.12-hole,document->settings->>instrumentType.is.null");
+  if (instrument === "6-hole" || instrument === "12-hole") {
+    query = query.or(getInstrumentSearchFilter(instrument));
   }
 
   if (key !== "all") {
@@ -298,21 +303,34 @@ export default async function ScoresSquarePage({ searchParams }: ScoresSquarePag
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {(data || []).map((score) => {
                 const settings = score.document?.settings || {};
-                const instrumentLabel = settings.instrumentType === "6-hole" ? "六孔" : "十二孔";
+                const nativeInstrument = settings.instrumentType === "6-hole" ? "6-hole" : "12-hole";
+                const instrumentLabel = nativeInstrument === "6-hole" ? "六孔" : "十二孔";
+                const isConverted =
+                  matchedInstrument !== null && matchedInstrument !== nativeInstrument;
+                const detailHref = isConverted
+                  ? `/scores/${score.score_id}/${matchedInstrument}`
+                  : `/scores/${score.score_id}`;
+                const hasKeyChanges = hasTonalityChanges(score.document as Partial<ScoreDocument> | null);
 
                 return (
                   <Card key={score.score_id} className="transition-shadow hover:shadow-lg">
                     <CardHeader className="pb-3">
                       <CardTitle className="line-clamp-2 text-lg leading-snug">
-                        <Link href={`/scores/${score.score_id}`} className="hover:text-emerald-600">
+                        <Link href={detailHref} className="hover:text-emerald-600">
                           {score.title}
                         </Link>
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{instrumentLabel}</Badge>
+                        <Badge variant="outline">
+                          {isConverted ? `${instrumentLabel}原谱` : instrumentLabel}
+                        </Badge>
+                        {isConverted && matchedInstrumentLabel && (
+                          <Badge variant="secondary">可转{matchedInstrumentLabel}</Badge>
+                        )}
                         <Badge variant="secondary">1={settings.keySignature || "C"}</Badge>
+                        {hasKeyChanges && <Badge variant="outline">含转调</Badge>}
                         <Badge variant="outline">{settings.timeSignature || "4/4"}</Badge>
                       </div>
                       <div className="space-y-1 text-xs text-muted-foreground">
@@ -320,9 +338,11 @@ export default async function ScoresSquarePage({ searchParams }: ScoresSquarePag
                         <div>公开于：{formatDate(score.published_at)}</div>
                       </div>
                       <Button asChild size="sm" className="w-full">
-                        <PendingLink href={`/scores/${score.score_id}`} pendingText="打开中..." showPendingSpinner>
+                        <PendingLink href={detailHref} pendingText="打开中..." showPendingSpinner>
                           <EyeIcon className="h-4 w-4" />
-                          查看乐谱
+                          {isConverted && matchedInstrumentLabel
+                            ? `查看${matchedInstrumentLabel}版`
+                            : "查看乐谱"}
                         </PendingLink>
                       </Button>
                     </CardContent>

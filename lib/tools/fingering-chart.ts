@@ -8,6 +8,8 @@
 
 export type FingeringRegister = 'low' | 'basic' | 'high';
 
+import { formatNoteValue, getNoteSolfegeName } from '../editor/note-values.ts';
+
 export interface NoteRangeSource {
   low: string[];
   basic: string[];
@@ -17,7 +19,7 @@ export interface NoteRangeSource {
 export interface FingeringChartSource {
   instrumentLabel: string;
   keySignature: string;
-  map: Partial<Record<string, string>>;
+  map?: Partial<Record<string, string>>;
   ranges: NoteRangeSource;
 }
 
@@ -38,23 +40,6 @@ export interface FingeringNote {
 const HIGH_DOT = '\u0307';
 const LOW_DOT = '\u0323';
 
-const SOLFEGE: Record<string, string> = {
-  '1': 'do',
-  '2': 're',
-  '3': 'mi',
-  '4': 'fa',
-  '5': 'sol',
-  '6': 'la',
-  '7': 'si',
-  'b7': '降 si',
-  '#6': '升 la',
-};
-
-const PITCH_NAME: Record<string, string> = {
-  b7: '\u266D7',
-  '#6': '\u266F6',
-};
-
 const REGISTER_PREFIX: Record<FingeringRegister, string> = {
   low: '低音',
   basic: '',
@@ -68,11 +53,11 @@ const REGISTER_DOT: Record<FingeringRegister, string> = {
 };
 
 export function getNoteLabel(note: string, register: FingeringRegister): string {
-  return `${PITCH_NAME[note] ?? note}${REGISTER_DOT[register]}`;
+  return `${formatNoteValue(note)}${REGISTER_DOT[register]}`;
 }
 
 export function getNoteSolfege(note: string, register: FingeringRegister): string {
-  const solfege = SOLFEGE[note] ?? note;
+  const solfege = getNoteSolfegeName(note);
   const prefix = REGISTER_PREFIX[register];
 
   return prefix ? `${prefix} ${solfege}` : solfege;
@@ -94,7 +79,7 @@ export function buildFingeringChart({
     notes.flatMap((note) => {
       const key =
         register === 'high' ? `${note}-high` : register === 'low' ? `${note}-low` : note;
-      const image = map[key];
+      const image = map?.[key];
 
       if (!image) {
         return [];
@@ -102,7 +87,7 @@ export function buildFingeringChart({
 
       const label = getNoteLabel(note, register);
       const solfege = getNoteSolfege(note, register);
-      const degree = PITCH_NAME[note] ?? note;
+      const degree = formatNoteValue(note);
 
       return [
         {

@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/icons";
 import { BreadcrumbSchema, MusicScoreSchema } from "@/components/seo/structured-data";
 import { getFingeringUrl, hasFingering } from "@/components/editor/lib/fingeringMap";
+import { formatFingeringSystemLabel } from "@/components/editor/lib/constants";
+import { formatKeySignatureLabel, hasAdvancedTonality, hasTonalityChanges } from "@/lib/editor/tonality";
 import { SiteOwnerContact } from "@/app/site-owner-contact";
 import { absoluteUrl, siteUrl } from "@/lib/seo/site";
 import {
@@ -85,10 +87,12 @@ function buildPracticeTips(
     );
   }
 
-  if (active.keySignature !== "C") {
+  if (active.fingeringKey !== "C") {
     tips.push(
-      `本谱是 1=${active.keySignature}，指法要按 ${active.keySignature} 调的表走。同一个数字在不同调里按孔不同，别拿 C 调指法硬套。`
+      `本谱使用 ${formatFingeringSystemLabel(active.fingeringKey)} 调指法（谱面 1=${active.keySignature}）。同一个数字在不同指法里按孔不同，别拿 C 调指法硬套。`
     );
+  } else if (active.keySignature !== "C") {
+    tips.push("本谱使用 C 调指法；谱面调号与指法是两件事，吹奏时按指法图走。");
   } else {
     tips.push("本谱是 1=C，不涉及升降号，先把节奏和换气练稳，再追求速度。");
   }
@@ -124,28 +128,32 @@ export function PublicScoreDetail({
   const native = getNativeScoreSettings(settings);
   const profile = buildScoreProfile(score.document);
   const timeSignature = settings.timeSignature || "4/4";
+  const advancedTonality = hasAdvancedTonality(score.document);
+  const withKeyChanges = hasTonalityChanges(score.document);
   const variants = buildScoreVariants({
     scoreId: score.score_id,
     title: score.title,
     native,
     profile,
+    document: score.document,
     timeSignature,
     hasFingering,
+    allowKeyVariants: !advancedTonality,
   });
   const active = getActiveVariant(variants, activeKey);
   const activeHref = absoluteUrl(active.href);
   const instrumentLabel = getInstrumentShortLabel(active.instrumentType);
-  const keyLabel = `1=${active.keySignature}`;
+  const keyLabel = formatKeySignatureLabel(active.keySignature);
   const canonicalDescription = active.seoDescription;
   const sixHoleMissing = findMissingFingering(
     profile,
-    active.keySignature,
+    active.fingeringKey,
     "6-hole",
     hasFingering
   );
   const twelveHoleMissing = findMissingFingering(
     profile,
-    active.keySignature,
+    active.fingeringKey,
     "12-hole",
     hasFingering
   );
@@ -172,7 +180,7 @@ export function PublicScoreDetail({
   const fingeringNotes = profile.distinctNotes.map((note) => ({
     ...note,
     url: getFingeringUrl(
-      active.keySignature,
+      active.fingeringKey,
       note.value,
       note.hasHighDot,
       note.hasLowDot,
@@ -227,7 +235,7 @@ export function PublicScoreDetail({
                 公开乐谱 · {active.isNative ? "原生版本" : active.label}
               </p>
               <h1 className="mt-0.5 line-clamp-2 text-lg font-bold leading-snug tracking-normal text-foreground md:text-xl">
-                《{score.title}》{instrumentLabel}陶笛谱 1={active.keySignature}
+                《{score.title}》{instrumentLabel}陶笛谱 {keyLabel}{withKeyChanges ? " · 含转调" : ""}
               </h1>
             </div>
             <div className="shrink-0 pt-0.5">
@@ -499,7 +507,7 @@ export function PublicScoreDetail({
                     }`}
                   >
                     {covered
-                      ? `完整覆盖本谱音域（1=${active.keySignature}）`
+                      ? `完整覆盖本谱音域（${formatFingeringSystemLabel(active.fingeringKey)}调指法）`
                       : `缺 ${item.missing.length} 个音：${item.missing
                           .map((note) => note.label)
                           .join("、")}`}
@@ -591,14 +599,22 @@ export function PublicScoreDetail({
             <div className="grid gap-4 md:grid-cols-3">
               {relatedScores.map((related) => {
                 const relatedSettings = getScoreSettings(related.document);
+                const relatedNativeInstrument =
+                  relatedSettings.instrumentType === "6-hole" ? "6-hole" : "12-hole";
                 const relatedInstrument = getInstrumentShortLabel(
-                  relatedSettings.instrumentType === "6-hole" ? "6-hole" : "12-hole"
+                  relatedNativeInstrument
                 );
+                const isConvertedRelated =
+                  relatedNativeInstrument !== active.instrumentType;
 
                 return (
                   <Link
                     key={related.score_id}
-                    href={`/scores/${related.score_id}`}
+                    href={
+                      isConvertedRelated
+                        ? `/scores/${related.score_id}/${active.instrumentType}`
+                        : `/scores/${related.score_id}`
+                    }
                     className="group rounded-xl border border-zinc-200 bg-white p-5 transition-[border-color,transform,box-shadow] hover:-translate-y-0.5 hover:border-emerald-700 hover:shadow-md dark:border-white/10 dark:bg-white/[0.045]"
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -610,7 +626,8 @@ export function PublicScoreDetail({
                     </h3>
                     <p className="mt-3 text-xs text-zinc-500">
                       {relatedInstrument}陶笛 · 1=
-                      {relatedSettings.keySignature || "C"} ·{" "}
+                      {relatedSettings.keySignature || "C"}
+                      {isConvertedRelated ? ` · 可转${instrumentLabel}` : ""} ·{" "}
                       {relatedSettings.timeSignature || "4/4"}
                     </p>
                   </Link>

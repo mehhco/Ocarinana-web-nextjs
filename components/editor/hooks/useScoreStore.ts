@@ -22,6 +22,7 @@ import type {
   Measure,
   Tie,
   Beam,
+  TupletGroup,
   Lyric,
   LyricLine,
   BarlineType,
@@ -29,6 +30,7 @@ import type {
   OrnamentMark,
   Duration,
   NoteValue,
+  ScoreTonalityChange,
   History,
   HistoryState,
   ScoreElement
@@ -41,6 +43,22 @@ import {
   preserveAnchoredElementId,
   relocateSectionsBeforeElementDelete,
 } from '@/lib/editor/sections';
+import {
+  getEffectiveFingeringKey,
+  getTonalityChangePosition,
+  getTonalityInsertAnchorAfterSelection,
+  isFingeringSystem,
+  normalizeTonalityChanges,
+  relocateTonalityChangesBeforeElementDelete,
+  resolveTonalityAtPosition,
+} from '@/lib/editor/tonality';
+import {
+  findTupletGroupAtPosition,
+  normalizeTupletGroups,
+  reindexTupletGroupsAfterElementDelete,
+  reindexTupletGroupsAfterElementInsert,
+  reindexTupletGroupsAfterMeasureDelete,
+} from '@/lib/editor/tuplets';
 
 // ============ 状态接口 ============
 interface ScoreStoreState {
@@ -92,6 +110,14 @@ interface ScoreStoreActions {
   duplicatePlaybackOrderItem: (index: number) => void;
   removePlaybackOrderItem: (index: number) => void;
   clearPlaybackOrder: () => void;
+
+  // 分段调号与指法
+  addTonalityChangeAfterCursor: () => string | null;
+  updateTonalityChange: (
+    changeId: string,
+    patch: Partial<Pick<ScoreTonalityChange, 'keySignature' | 'fingeringKey'>>
+  ) => void;
+  deleteTonalityChange: (changeId: string) => void;
   
   // 音符操作
   addNote: (noteValue: NoteValue, duration?: Duration, options?: { hasHighDot?: boolean; hasLowDot?: boolean }) => void;
@@ -129,6 +155,10 @@ interface ScoreStoreActions {
   endBeam: (measureIndex: number, noteIndex: number) => void;
   deleteBeam: (beamId: string) => void;
   cancelBeamMode: () => void;
+
+  // 三连音 / 连音组
+  toggleTupletAtSelection: (actualNotes?: 2 | 3) => 'added' | 'removed' | 'invalid';
+  removeTupletGroup: (groupId: string) => void;
   
   // 歌词操作
   updateLyrics: (measureIndex: number, noteIndex: number, text: string, line?: LyricLine) => void;
@@ -212,6 +242,13 @@ function createInitialDocument(override?: Partial<ScoreDocument>): ScoreDocument
     }))
   })) || [{ id: 'measure-1', elements: [] }];
   const sectionData = normalizeSectionData(override?.sections, override?.playbackOrder, measures);
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    ...override?.settings,
+  };
+  if (settings.fingeringKey === settings.keySignature) {
+    delete settings.fingeringKey;
+  }
 
   return {
     version: override?.version || '2.0',
@@ -225,14 +262,13 @@ function createInitialDocument(override?: Partial<ScoreDocument>): ScoreDocument
     measures,
     ties: override?.ties || [],
     beams: override?.beams || [],
+    tupletGroups: normalizeTupletGroups(override?.tupletGroups, measures),
     expressions: override?.expressions || [],
     lyrics: normalizeLyrics(override?.lyrics),
     sections: sectionData.sections,
     playbackOrder: sectionData.playbackOrder,
-    settings: {
-      ...DEFAULT_SETTINGS,
-      ...override?.settings,
-    },
+    keyChanges: normalizeTonalityChanges(override?.keyChanges, measures),
+    settings,
     createdAt: override?.createdAt || '2024-01-01T00:00:00.000Z',
     updatedAt: override?.updatedAt || '2024-01-01T00:00:00.000Z',
   };
@@ -640,6 +676,12 @@ function reindexDocumentAfterElementInsert(
     insertIndex,
     insertCount
   );
+  document.tupletGroups = reindexTupletGroupsAfterElementInsert(
+    document.tupletGroups,
+    measureIndex,
+    insertIndex,
+    insertCount
+  );
 }
 
 // ============ Store 创建 ============
@@ -735,7 +777,27 @@ export const useScoreStore = create<ScoreStore>()(
 
   updateSettings: (settings) => {
     set((state) => {
-      state.document.settings = { ...state.document.settings, ...settings };
+      const previous = state.document.settings;
+      const next = { ...previous, ...settings };
+
+      // Until the user chooses a different fingering explicitly, changing the
+      // initial key keeps the legacy convenience: fingering follows the key.
+      if (
+        settings.keySignature !== undefined &&
+        settings.fingeringKey === undefined &&
+        getEffectiveFingeringKey(previous) === previous.keySignature
+      ) {
+        next.fingeringKey = getEffectiveFingeringKey({
+          ...next,
+          fingeringKey: undefined,
+        });
+      }
+
+      if (next.fingeringKey === undefined || next.fingeringKey === next.keySignature) {
+        delete next.fingeringKey;
+      }
+
+      state.document.settings = next;
       state.document.updatedAt = new Date().toISOString();
       state.isDirty = true;
       saveToHistory(state);
@@ -865,6 +927,111 @@ export const useScoreStore = create<ScoreStore>()(
       if (state.document.playbackOrder.length === 0) return;
 
       state.document.playbackOrder = [];
+      state.document.updatedAt = new Date().toISOString();
+      state.isDirty = true;
+      saveToHistory(state);
+    });
+  },
+
+  // ============ 分段调号与指法 ============
+  addTonalityChangeAfterCursor: () => {
+    let resultId: string | null = null;
+
+    set((state) => {
+      const anchor = getTonalityInsertAnchorAfterSelection(
+        state.document,
+        state.selectedMeasureIndex,
+        state.selectedNoteIndex
+      );
+      if (!anchor) return;
+
+      const changes = state.document.keyChanges || [];
+      const existing = changes.find(
+        (change) => {
+          const position = getTonalityChangePosition(change, state.document.measures);
+          return position?.measureIndex === anchor.measureIndex
+            && position.elementIndex === anchor.elementIndex;
+        }
+      );
+      if (existing) {
+        resultId = existing.id;
+        return;
+      }
+
+      const active = resolveTonalityAtPosition(
+        state.document,
+        anchor.measureIndex,
+        anchor.elementIndex
+      );
+      const nextChangeId = nanoid();
+      const nextChange: ScoreTonalityChange = {
+        id: nextChangeId,
+        anchor: {
+          measureId: anchor.measureId,
+          beforeElementId: null,
+          afterElementId: anchor.afterElementId,
+        },
+        keySignature: active.keySignature,
+        ...(active.fingeringKey !== active.keySignature
+          ? { fingeringKey: active.fingeringKey }
+          : {}),
+      };
+
+      state.document.keyChanges = normalizeTonalityChanges(
+        [...changes, nextChange],
+        state.document.measures
+      );
+      state.document.updatedAt = new Date().toISOString();
+      state.isDirty = true;
+      saveToHistory(state);
+      resultId = state.document.keyChanges.some((change) => change.id === nextChangeId)
+        ? nextChangeId
+        : null;
+    });
+
+    return resultId;
+  },
+
+  updateTonalityChange: (changeId, patch) => {
+    set((state) => {
+      const change = (state.document.keyChanges || []).find((item) => item.id === changeId);
+      if (!change) return;
+
+      const previousFingering = getEffectiveFingeringKey(change, state.document.settings.instrumentType);
+      if (patch.keySignature !== undefined) {
+        change.keySignature = patch.keySignature;
+      }
+      const hasFingeringPatch = Object.prototype.hasOwnProperty.call(patch, 'fingeringKey');
+      if (hasFingeringPatch) {
+        if (patch.fingeringKey === undefined || patch.fingeringKey === change.keySignature) {
+          delete change.fingeringKey;
+        } else {
+          change.fingeringKey = patch.fingeringKey;
+        }
+      } else if (isFingeringSystem(change.keySignature)) {
+        if (change.fingeringKey === change.keySignature) {
+          delete change.fingeringKey;
+        }
+      } else if (change.fingeringKey === undefined) {
+        // A non-C/F/G notation key has no fingering that can "follow" it.
+        // Preserve the previous fingering explicitly instead of silently
+        // dropping back to C when the key is changed through the panel.
+        change.fingeringKey = previousFingering;
+      }
+
+      state.document.updatedAt = new Date().toISOString();
+      state.isDirty = true;
+      saveToHistory(state);
+    });
+  },
+
+  deleteTonalityChange: (changeId) => {
+    set((state) => {
+      const before = state.document.keyChanges || [];
+      const after = before.filter((change) => change.id !== changeId);
+      if (after.length === before.length) return;
+
+      state.document.keyChanges = after;
       state.document.updatedAt = new Date().toISOString();
       state.isDirty = true;
       saveToHistory(state);
@@ -1197,6 +1364,12 @@ export const useScoreStore = create<ScoreStore>()(
         selectedNoteIndex,
         deleteCount
       );
+      document.keyChanges = relocateTonalityChangesBeforeElementDelete(
+        document.keyChanges,
+        measure,
+        selectedNoteIndex,
+        deleteCount
+      );
       measure.elements.splice(selectedNoteIndex, deleteCount);
       
       // 删除相关的连音线
@@ -1242,6 +1415,13 @@ export const useScoreStore = create<ScoreStore>()(
         selectedNoteIndex,
         deleteCount
       );
+      document.tupletGroups = reindexTupletGroupsAfterElementDelete(
+        document.tupletGroups,
+        selectedMeasureIndex,
+        selectedNoteIndex,
+        deleteCount
+      );
+      document.keyChanges = normalizeTonalityChanges(document.keyChanges, document.measures);
 
       if (selectedNoteIndex >= measure.elements.length) {
         state.selectedNoteIndex = measure.elements.length > 0 ? measure.elements.length - 1 : null;
@@ -1311,6 +1491,11 @@ export const useScoreStore = create<ScoreStore>()(
       state.document.expressions = reindexPositionMarksAfterMeasureDelete(state.document.expressions, index);
       state.document.ties = reindexTiesAfterMeasureDelete(state.document.ties, index);
       state.document.beams = reindexBeamsAfterMeasureDelete(state.document.beams, index);
+      state.document.tupletGroups = reindexTupletGroupsAfterMeasureDelete(
+        state.document.tupletGroups,
+        index
+      );
+      state.document.keyChanges = normalizeTonalityChanges(state.document.keyChanges, state.document.measures);
 
       if (state.selectedMeasureIndex === index) {
         state.selectedMeasureIndex = null;
@@ -1582,6 +1767,74 @@ export const useScoreStore = create<ScoreStore>()(
       if (state.document.beams) {
         state.document.beams = state.document.beams.filter(beam => beam.id !== beamId);
       }
+      state.document.updatedAt = new Date().toISOString();
+      state.isDirty = true;
+      saveToHistory(state);
+    });
+  },
+
+  toggleTupletAtSelection: (requestedActualNotes = 3) => {
+    let outcome: 'added' | 'removed' | 'invalid' = 'invalid';
+
+    set((state) => {
+      const {
+        document,
+        selectedMeasureIndex: measureIndex,
+        selectedNoteIndex: elementIndex,
+      } = state;
+      if (measureIndex === null || elementIndex === null) return;
+
+      const measure = document.measures[measureIndex];
+      const element = measure?.elements[elementIndex];
+      if (!measure || !element || (element.type !== 'note' && element.type !== 'rest')) return;
+
+      const groups = document.tupletGroups || [];
+      const existingGroup = findTupletGroupAtPosition(groups, measureIndex, elementIndex);
+      if (existingGroup) {
+        document.tupletGroups = groups.filter((group) => group.id !== existingGroup.id);
+        outcome = 'removed';
+      } else {
+        const actualNotes = requestedActualNotes;
+        const normalNotes = actualNotes === 3 ? 2 : 3;
+        const groupElements = measure.elements.slice(elementIndex, elementIndex + actualNotes);
+        if (groupElements.length !== actualNotes) return;
+        if (!groupElements.every((item) => item.type === 'note' || item.type === 'rest')) return;
+        if (
+          Array.from({ length: actualNotes }, (_, offset) => offset).some((offset) =>
+            findTupletGroupAtPosition(groups, measureIndex, elementIndex + offset)
+          )
+        ) {
+          return;
+        }
+
+        const group: TupletGroup = {
+          id: nanoid(),
+          startMeasureIndex: measureIndex,
+          startNoteIndex: elementIndex,
+          endMeasureIndex: measureIndex,
+          endNoteIndex: elementIndex + actualNotes - 1,
+          actualNotes,
+          normalNotes,
+        };
+        document.tupletGroups = [...groups, group];
+        outcome = 'added';
+      }
+
+      document.updatedAt = new Date().toISOString();
+      state.isDirty = true;
+      saveToHistory(state);
+    });
+
+    return outcome;
+  },
+
+  removeTupletGroup: (groupId) => {
+    set((state) => {
+      const groups = state.document.tupletGroups || [];
+      const nextGroups = groups.filter((group) => group.id !== groupId);
+      if (nextGroups.length === groups.length) return;
+
+      state.document.tupletGroups = nextGroups;
       state.document.updatedAt = new Date().toISOString();
       state.isDirty = true;
       saveToHistory(state);

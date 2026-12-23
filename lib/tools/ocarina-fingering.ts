@@ -1,6 +1,7 @@
 import { FINGERING_MAP } from '@/components/editor/lib/fingeringMap';
 import { KEY_SIGNATURE_RANGES, getInstrumentLabel } from '@/components/editor/lib/constants';
-import type { InstrumentType, KeySignature } from '@/lib/editor/types';
+import { FINGERING_SYSTEMS } from '@/lib/editor/types.ts';
+import type { FingeringSystem, InstrumentType } from '@/lib/editor/types';
 import {
   buildFingeringChart,
   type FingeringNote,
@@ -13,7 +14,7 @@ export interface OcarinaFingeringChart {
   anchor: string;
   instrument: InstrumentType;
   instrumentLabel: string;
-  keySignature: KeySignature;
+  keySignature: FingeringSystem;
   notes: FingeringNote[];
   /** 该调在编辑器里可用的最低音 */
   lowest: FingeringNote | null;
@@ -22,19 +23,22 @@ export interface OcarinaFingeringChart {
 }
 
 const INSTRUMENT_ORDER: InstrumentType[] = ['12-hole', '6-hole'];
-const KEY_ORDER: KeySignature[] = ['C', 'F', 'G'];
+const KEY_ORDER: FingeringSystem[] = [...FINGERING_SYSTEMS];
 
 export function getOcarinaFingeringCharts(): OcarinaFingeringChart[] {
   return INSTRUMENT_ORDER.flatMap((instrument) =>
-    KEY_ORDER.map((keySignature) => {
+    KEY_ORDER.flatMap((keySignature) => {
+      const map = FINGERING_MAP[instrument][keySignature];
+      const ranges = KEY_SIGNATURE_RANGES[instrument][keySignature];
+      if (!map || !ranges) return [];
       const notes = buildFingeringChart({
         instrumentLabel: getInstrumentLabel(instrument),
         keySignature,
-        map: FINGERING_MAP[instrument][keySignature],
-        ranges: KEY_SIGNATURE_RANGES[instrument][keySignature],
+        map,
+        ranges,
       });
 
-      return {
+      return [{
         anchor: `fingering-${instrument}-${keySignature.toLowerCase()}`,
         instrument,
         instrumentLabel: getInstrumentLabel(instrument),
@@ -42,7 +46,7 @@ export function getOcarinaFingeringCharts(): OcarinaFingeringChart[] {
         notes,
         lowest: notes[0] ?? null,
         highest: notes[notes.length - 1] ?? null,
-      };
+      }];
     })
   );
 }

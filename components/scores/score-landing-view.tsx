@@ -5,6 +5,7 @@ import { LazyThemeSwitcher } from "@/components/lazy-components";
 import { PublicScoreCard } from "@/components/scores/public-score-card";
 import { BreadcrumbSchema, FAQPageSchema } from "@/components/seo/structured-data";
 import { Button } from "@/components/ui/button";
+import type { InstrumentType } from "@/lib/editor/types";
 import type { PublicScoreListItem } from "@/lib/scores/public-list";
 import { absoluteUrl } from "@/lib/seo/site";
 import { SiteOwnerContact } from "@/app/site-owner-contact";
@@ -24,6 +25,7 @@ interface ScoreLandingViewProps {
   scores: PublicScoreListItem[];
   faqs: ScoreLandingFaq[];
   relatedLinks: Array<{ href: string; label: string }>;
+  instrumentContext?: InstrumentType;
   children?: ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function ScoreLandingView({
   scores,
   faqs,
   relatedLinks,
+  instrumentContext,
   children,
 }: ScoreLandingViewProps) {
   const canonical = absoluteUrl(canonicalPath);
@@ -102,7 +105,11 @@ export function ScoreLandingView({
           {scores.length > 0 ? (
             <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {scores.map((score) => (
-                <PublicScoreCard key={score.score_id} score={score} />
+                <PublicScoreCard
+                  key={score.score_id}
+                  score={score}
+                  instrumentContext={instrumentContext}
+                />
               ))}
             </div>
           ) : (

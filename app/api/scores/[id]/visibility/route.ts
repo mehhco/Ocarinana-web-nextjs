@@ -10,6 +10,7 @@ import {
   getScorePublicationQualityFailureMessage,
   grantPublicationReward,
 } from "@/lib/billing/publication-rewards";
+import { buildInstrumentSearchMetadata } from "@/lib/scores/instrument-search";
 
 type VisibilityRequestBody = {
   isPublic?: unknown;
@@ -108,12 +109,16 @@ async function updateScoreVisibility(
 
   const isFirstPublication = isPublic && existingScore.is_public !== true;
   const billingRewardAvailable = isFirstPublication ? await canUseBilling().catch(() => false) : false;
+  const instrumentSearch = isPublic
+    ? buildInstrumentSearchMetadata(existingScore.document)
+    : {};
 
   const updatePayload = isPublic
     ? {
         is_public: true,
         published_at: new Date().toISOString(),
         public_author_label: maskEmail(user.email),
+        ...instrumentSearch,
       }
     : {
         is_public: false,

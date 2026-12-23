@@ -13,6 +13,7 @@ import { sendGAEvent } from "@/components/analytics/google-analytics";
 import { useScorePlayback } from "@/lib/audio/useScorePlayback";
 import { showError, showSuccess, showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { resolveTonalityAtPosition } from "@/lib/editor/tonality";
 import type { ScoreDocument } from "@/lib/editor/types";
 
 const PUBLIC_SCORE_VIEWER_DISPLAY_STORAGE_KEY = "ocarinana.publicScore.viewerDisplay";
@@ -163,10 +164,13 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
 
       if (!element || element.type !== "note") return;
 
+      const tone = resolveTonalityAtPosition(document, measureIndex, noteIndex);
       previewNote(
         element.value,
         Boolean(element.hasHighDot),
-        Boolean(element.hasLowDot)
+        Boolean(element.hasLowDot),
+        undefined,
+        tone.keySignature
       );
       setPreviewPosition({ measureIndex, noteIndex });
 
@@ -178,7 +182,7 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
         setPreviewPosition(null);
       }, 400);
     },
-    [document.measures, previewNote]
+    [document, previewNote]
   );
 
   const activePlayingPosition =

@@ -7,6 +7,7 @@ import {
   isPrivateScoreLimitError,
   privateScoreLimitError,
 } from "@/lib/billing/entitlements";
+import { buildInstrumentSearchMetadata } from "@/lib/scores/instrument-search";
 
 export async function GET(
   req: Request,
@@ -50,10 +51,12 @@ export async function GET(
     measures: data.document?.measures ?? [[]],
     ties: data.document?.ties ?? [],
     beams: data.document?.beams ?? [],
+    tupletGroups: data.document?.tupletGroups ?? [],
     expressions: data.document?.expressions ?? [],
     lyrics: data.document?.lyrics ?? [],
     sections: data.document?.sections ?? [],
     playbackOrder: data.document?.playbackOrder ?? [],
+    keyChanges: data.document?.keyChanges ?? [],
     settings: {
       instrumentType: "12-hole",
       keySignature: "C",
@@ -118,6 +121,7 @@ export async function POST(
   const scoreId = id;
   const title = validatedData.title;
   const document = validatedData;
+  const instrumentSearch = buildInstrumentSearchMetadata(document);
 
   // 验证用户是否有权限更新此乐谱
   const { data: existing } = await supabase
@@ -147,6 +151,7 @@ export async function POST(
       owner_user_id: user.id,
       title,
       document,
+      ...instrumentSearch,
     },
     { onConflict: "score_id" }
   );
@@ -192,5 +197,3 @@ export async function DELETE(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }
-
-

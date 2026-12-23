@@ -6,8 +6,13 @@ import { JianpuNote } from '@/components/jianpu-note';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useScoreStore } from '../hooks/useScoreStore';
-import { getAvailableNoteRange, getInstrumentLabel } from '../lib/constants';
+import { formatFingeringSystemLabel, getAvailableNoteRange, getInstrumentLabel } from '../lib/constants';
 import { BARLINE_SHORTCUTS, DURATION_SHORTCUTS, EDITOR_SHORTCUT_LABELS } from '../lib/keyboardShortcuts';
+import { formatKeySignatureLabel, resolveTonalityAtSelection } from '@/lib/editor/tonality';
+import { formatNoteValue } from '@/lib/editor/note-values';
+import { getExpectedMeasureBeats } from '@/lib/editor/rhythm';
+import { findTupletGroupAtPosition, getTupletMeasureBeats } from '@/lib/editor/tuplets';
+import { showToast } from '@/lib/toast';
 import type { BarlineType, Duration, DynamicMark, NoteValue, OrnamentMark } from '@/lib/editor/types';
 import { SectionStructurePanel } from './SectionStructurePanel';
 import { useEditorLocale, useEditorT } from '../i18n/editor-locale';
@@ -263,36 +268,6 @@ const HIGH_NOTES: { value: NoteValue; degree: string }[] = [
   { value: '7', degree: '7' },
 ];
 
-const BASIC_NOTES: { value: NoteValue; degree: string }[] = [
-  { value: '1', degree: '1' },
-  { value: '2', degree: '2' },
-  { value: '3', degree: '3' },
-  { value: '4', degree: '4' },
-  { value: '5', degree: '5' },
-  { value: '6', degree: '6' },
-  { value: '7', degree: '7' },
-];
-
-const G_BASIC_NOTES: { value: NoteValue; degree: string }[] = [
-  { value: '1', degree: '1' },
-  { value: '2', degree: '2' },
-  { value: '3', degree: '3' },
-  { value: '4', degree: '4' },
-  { value: '5', degree: '5' },
-  { value: '6', degree: '6' },
-  { value: 'b7', degree: '♭7' },
-];
-
-const SIX_HOLE_G_BASIC_NOTES: { value: NoteValue; degree: string }[] = [
-  { value: '1', degree: '1' },
-  { value: '2', degree: '2' },
-  { value: '3', degree: '3' },
-  { value: '4', degree: '4' },
-  { value: '5', degree: '5' },
-  { value: '#6', degree: '♯6' },
-];
-
-
 const LOW_NOTES: { value: NoteValue; degree: string }[] = [
   { value: '1', degree: '1' },
   { value: '2', degree: '2' },
@@ -459,6 +434,13 @@ const MODIFIER_HELP = {
     summary: '连接相邻音符的短横线。',
     shortcut: EDITOR_SHORTCUT_LABELS.beamMode,
   },
+  tuplet: {
+    title: '三连音',
+    meaning: '把三个相邻的音符或休止符按 3:2 压缩到通常两个同级音符的时值。',
+    usage: '选中同一小节内连续三个音符/休止符的第一个，再点三连音；对已在三连音内的音再点一次可移除。',
+    preview: <TextPreview>三连音 3</TextPreview>,
+    summary: '设置或移除三连音，播放时值时自动按 3:2 计算。',
+  },
 };
 
 const BARLINE_HELP: Record<BarlineType, HelpContent> = {
@@ -591,18 +573,6 @@ const UTILITY_HELP = {
   },
 };
 
-function getBasicNoteOptions(instrumentType: string, keySignature: string): { value: NoteValue; degree: string }[] {
-  if (instrumentType === '6-hole' && keySignature === 'G') {
-    return SIX_HOLE_G_BASIC_NOTES;
-  }
-
-  if (keySignature === 'G') {
-    return G_BASIC_NOTES;
-  }
-
-  return BASIC_NOTES;
-}
-
 export const ElementPanel = memo(function ElementPanel() {
   const [showHelp, setShowHelp] = useState(false);
   const locale = useEditorLocale();
@@ -627,6 +597,7 @@ export const ElementPanel = memo(function ElementPanel() {
   const isTieMode = useScoreStore((state) => state.isTieMode);
   const isInsertMode = useScoreStore((state) => state.isInsertMode);
   const isBeamMode = useScoreStore((state) => state.isBeamMode);
+  const toggleTupletAtSelection = useScoreStore((state) => state.toggleTupletAtSelection);
   const selectedMeasureIndex = useScoreStore((state) => state.selectedMeasureIndex);
   const selectedNoteIndex = useScoreStore((state) => state.selectedNoteIndex);
   const document = useScoreStore((state) => state.document);
@@ -640,8 +611,12 @@ export const ElementPanel = memo(function ElementPanel() {
   const settings = useScoreStore((state) => state.document.settings);
   const updateSettings = useScoreStore((state) => state.updateSettings);
 
-  const availableNotes = getAvailableNoteRange(settings.instrumentType, settings.keySignature);
-  const basicNotes = getBasicNoteOptions(settings.instrumentType, settings.keySignature);
+  const activeTonality = resolveTonalityAtSelection(document, selectedMeasureIndex, selectedNoteIndex);
+  const availableNotes = getAvailableNoteRange(settings.instrumentType, activeTonality.fingeringKey);
+  const basicNotes = availableNotes.basic.map((value) => ({
+    value: value as NoteValue,
+    degree: formatNoteValue(value),
+  }));
   const hasSelection = selectedMeasureIndex !== null && selectedNoteIndex !== null;
   const canToggleBreathMark = selectedElement?.type === 'note' || selectedElement?.type === 'rest' || selectedElement?.type === 'extension';
   const selectedDuration =
@@ -663,6 +638,10 @@ export const ElementPanel = memo(function ElementPanel() {
   const selectedExpression = selectedExpressions.find((expression) => expression.type === 'dynamic')?.value ?? null;
   const hasBreathMark = selectedExpressions.some((expression) => expression.type === 'breath');
   const selectedOrnamentMark = selectedExpressions.find((expression) => expression.type === 'ornament')?.value ?? null;
+  const selectedTupletGroup =
+    selectedMeasureIndex !== null && selectedNoteIndex !== null
+      ? findTupletGroupAtPosition(document.tupletGroups, selectedMeasureIndex, selectedNoteIndex)
+      : null;
   const selectedMeasureHasSecondLyricLine =
     selectedMeasureIndex !== null &&
     document.lyrics.some(
@@ -749,6 +728,45 @@ export const ElementPanel = memo(function ElementPanel() {
     toggleBeamMode,
   ]);
 
+  const handleTupletAction = useCallback(() => {
+    const outcome = toggleTupletAtSelection();
+
+    if (outcome === 'added') {
+      const state = useScoreStore.getState();
+      const measureIndex = state.selectedMeasureIndex;
+      const measure = measureIndex !== null ? state.document.measures[measureIndex] : null;
+      if (measure && measureIndex !== null) {
+        const totalBeats = getTupletMeasureBeats(measure, state.document.tupletGroups, measureIndex);
+        const expectedBeats = getExpectedMeasureBeats(state.document.settings.timeSignature);
+        const roundedTotal = Math.round(totalBeats * 100) / 100;
+        const beatsMessage =
+          expectedBeats !== null && Math.abs(totalBeats - expectedBeats) > 0.0001
+            ? t(
+                `当前小节共 ${roundedTotal} 拍，与 ${state.document.settings.timeSignature} 的 ${expectedBeats} 拍不一致`,
+                `This measure is ${roundedTotal} beats; ${state.document.settings.timeSignature} expects ${expectedBeats}`
+              )
+            : t(
+                `当前小节共 ${roundedTotal} 拍，符合 ${state.document.settings.timeSignature}`,
+                `This measure is ${roundedTotal} beats, matching ${state.document.settings.timeSignature}`
+              );
+        showToast(t(`已设置三连音：${beatsMessage}`, `Triplet set: ${beatsMessage}`));
+      }
+      return;
+    }
+
+    if (outcome === 'removed') {
+      showToast(t('已移除三连音，恢复原时值', 'Triplet removed; original durations restored'));
+      return;
+    }
+
+    showToast(
+      t(
+        '请选中同一小节连续三个音符/休止符的第一个，再点三连音',
+        'Select the first of three consecutive notes/rests in one measure, then click Triplet'
+      )
+    );
+  }, [t, toggleTupletAtSelection]);
+
   return (
     <TooltipProvider delayDuration={1000} skipDelayDuration={0}>
       <aside className="h-full w-full overflow-y-auto bg-slate-50/50">
@@ -759,7 +777,7 @@ export const ElementPanel = memo(function ElementPanel() {
                 <div>
                   <div className="text-xs font-semibold text-slate-700">使用帮助</div>
                   <div className="mt-0.5 text-[11px] text-slate-500">
-                    {getInstrumentLabel(settings.instrumentType)} · 1={settings.keySignature}
+                    {getInstrumentLabel(settings.instrumentType)} · 当前段 {formatKeySignatureLabel(activeTonality.keySignature)} · {formatFingeringSystemLabel(activeTonality.fingeringKey)}指法
                   </div>
                 </div>
                 <button
@@ -900,7 +918,7 @@ export const ElementPanel = memo(function ElementPanel() {
                 <span className="text-xs font-semibold tracking-wider text-slate-500">{t('中音', 'Middle')}</span>
                 <div className="h-px flex-1 bg-slate-200" />
               </div>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className={cn('grid gap-1.5', basicNotes.length > 7 ? 'grid-cols-8' : 'grid-cols-7')}>
                 {basicNotes.map((note) => (
                   <NoteButton
                     key={`basic-${note.value}`}
@@ -950,6 +968,18 @@ export const ElementPanel = memo(function ElementPanel() {
                   {t(option.zh, option.en)}
                 </ActionButton>
               ))}
+            </div>
+            <div className="mt-1.5">
+              <ActionButton
+                onClick={handleTupletAction}
+                active={Boolean(selectedTupletGroup)}
+                disabled={!selectedElement || (selectedElement.type !== 'note' && selectedElement.type !== 'rest')}
+                help={MODIFIER_HELP.tuplet}
+                showInlineHelp={showHelp}
+                className="w-full"
+              >
+                {selectedTupletGroup ? t('取消三连音', 'Remove triplet') : t('三连音', 'Triplet')}
+              </ActionButton>
             </div>
           </div>
 

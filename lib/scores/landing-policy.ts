@@ -6,6 +6,8 @@
  * 所以低于阈值时只允许 follow、不参与索引，等公开谱补上来再自动放开。
  */
 
+import { INSTRUMENT_SEARCH_RULE_VERSION } from './instrument-search.ts';
+
 export const MIN_PUBLIC_SCORES_FOR_INDEX = 3;
 
 export function shouldIndexLanding(publicScoreCount: number): boolean {
@@ -27,6 +29,8 @@ export function emptyLandingScoreCounts(): LandingScoreCounts {
 export interface PublicScoreSettingsSample {
   instrumentType?: string | null;
   keySignature?: string | null;
+  convertedInstrumentTypes?: Array<'6-hole' | '12-hole'> | null;
+  instrumentSearchRuleVersion?: number | null;
 }
 
 export function countLandingScores(
@@ -36,10 +40,18 @@ export function countLandingScores(
 
   for (const sample of samples) {
     // 十二孔是旧数据的默认值：instrumentType 为空时按十二孔统计，和列表页保持一致。
-    if (sample.instrumentType === '6-hole') {
-      counts.instrument['6-hole'] += 1;
-    } else {
-      counts.instrument['12-hole'] += 1;
+    const nativeInstrument = sample.instrumentType === '6-hole' ? '6-hole' : '12-hole';
+    counts.instrument[nativeInstrument] += 1;
+
+    if (
+      sample.instrumentSearchRuleVersion === INSTRUMENT_SEARCH_RULE_VERSION &&
+      Array.isArray(sample.convertedInstrumentTypes)
+    ) {
+      for (const targetInstrument of new Set(sample.convertedInstrumentTypes)) {
+        if (targetInstrument !== nativeInstrument) {
+          counts.instrument[targetInstrument] += 1;
+        }
+      }
     }
 
     if (sample.keySignature === 'C' || sample.keySignature === 'F' || sample.keySignature === 'G') {

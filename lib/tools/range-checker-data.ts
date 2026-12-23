@@ -1,5 +1,6 @@
 import { hasFingering } from '@/components/editor/lib/fingeringMap';
 import type { InstrumentType, KeySignature, ScoreDocument } from '@/lib/editor/types';
+import { hasAdvancedTonality } from '@/lib/editor/tonality';
 import { fetchPublicScores } from '@/lib/scores/public-list';
 import {
   buildScoreProfile,
@@ -49,8 +50,10 @@ export async function getRangeCheckScores(): Promise<RangeCheckScore[]> {
       title: item.title,
       native,
       profile,
+      document,
       timeSignature: settings?.timeSignature || '4/4',
       hasFingering,
+      allowKeyVariants: !hasAdvancedTonality(document),
     });
 
     scores.push({

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  analyzeScoreInstruments,
   buildScoreProfile,
   buildScoreVariants,
   findMissingFingering,
   getActiveVariant,
+  getConvertedInstrumentTypes,
   getIndexableScoreVariants,
   getNativeScoreSettings,
   getNoteLabel,
@@ -12,8 +14,9 @@ import {
   isNativeVariantSlug,
   resolveVariantTarget,
 } from './score-variants.ts';
-import type { ScoreDocument } from '@/lib/editor/types';
+import type { NoteValue, ScoreDocument } from '@/lib/editor/types';
 import type { FingeringChecker } from './score-variants.ts';
+import { hasFingering } from '../../components/editor/lib/fingeringMap.ts';
 
 function makeDocument(): Partial<ScoreDocument> {
   return {
@@ -60,6 +63,33 @@ function makeDocument(): Partial<ScoreDocument> {
   } as unknown as Partial<ScoreDocument>;
 }
 
+function makeNoteDocument(
+  notes: Array<{ value: NoteValue; hasHighDot?: boolean; hasLowDot?: boolean; lyrics?: string }>,
+  settings: Partial<ScoreDocument['settings']> = {}
+): Partial<ScoreDocument> {
+  const document = makeDocument();
+  document.measures = [
+    {
+      id: 'm1',
+      elements: notes.map((note, index) => ({
+        id: `note-${index}`,
+        type: 'note' as const,
+        duration: '1/4' as const,
+        ...note,
+      })),
+    },
+  ];
+  document.settings = {
+    ...document.settings!,
+    instrumentType: '12-hole',
+    keySignature: 'C',
+    ...settings,
+  } as ScoreDocument['settings'];
+  delete document.keyChanges;
+
+  return document;
+}
+
 const allowAll: FingeringChecker = () => true;
 
 test('未提供设置时回落到十二孔 C 调', () => {
@@ -71,7 +101,8 @@ test('未提供设置时回落到十二孔 C 调', () => {
     instrumentType: '6-hole',
     keySignature: 'G',
   });
-  assert.equal(getNativeScoreSettings({ keySignature: 'D' }).keySignature, 'C');
+  assert.equal(getNativeScoreSettings({ keySignature: 'D' }).keySignature, 'D');
+  assert.equal(getNativeScoreSettings({ keySignature: 'D' }).fingeringKey, 'C');
 });
 
 test('版本 slug 解析出孔数与调号的组合', () => {
@@ -123,12 +154,78 @@ test('指法覆盖检查能找出缺指法的音', () => {
   assert.deepEqual(findMissingFingering(profile, 'C', '6-hole', allowAll), []);
 });
 
+test('按真实指法计算可转换的孔数，缺低音 6 的十二孔 C 调谱不转六孔', () => {
+  const twelveHoleWithLowSix = makeNoteDocument([
+    { value: '1' },
+    { value: '6', hasLowDot: true },
+  ]);
+  assert.deepEqual(getConvertedInstrumentTypes(twelveHoleWithLowSix, hasFingering), []);
+
+  const twelveHoleSimple = makeNoteDocument([{ value: '1' }, { value: '2' }]);
+  assert.deepEqual(getConvertedInstrumentTypes(twelveHoleSimple, hasFingering), ['6-hole']);
+
+  const sixHoleSimple = makeNoteDocument([{ value: '1' }, { value: '2' }], {
+    instrumentType: '6-hole',
+  });
+  assert.deepEqual(getConvertedInstrumentTypes(sixHoleSimple, hasFingering), ['12-hole']);
+});
+
+test('没有音符、结构无效或转调锚点无法解析时不给转换资格', () => {
+  assert.deepEqual(getConvertedInstrumentTypes(null, hasFingering), []);
+  assert.deepEqual(getConvertedInstrumentTypes(makeNoteDocument([]), hasFingering), []);
+
+  const invalidChange = makeNoteDocument([{ value: '1' }, { value: '2' }]);
+  invalidChange.keyChanges = [
+    {
+      id: 'missing-anchor',
+      anchor: { measureId: 'not-found', beforeElementId: 'note-1' },
+      keySignature: 'F',
+    },
+  ];
+
+  const coverage = analyzeScoreInstruments(invalidChange, hasFingering);
+  assert.equal(coverage.supported['6-hole'], false);
+  assert.equal(coverage.supported['12-hole'], false);
+  assert.deepEqual(getConvertedInstrumentTypes(invalidChange, hasFingering), []);
+});
+
+test('转换资格逐音使用切换后的指法，而不是把开头指法套用全曲', () => {
+  const falsePositive = makeNoteDocument([
+    { value: '1' },
+    { value: '4', hasHighDot: true },
+  ]);
+  falsePositive.keyChanges = [
+    {
+      id: 'to-f',
+      anchor: { measureId: 'm1', beforeElementId: 'note-1' },
+      keySignature: 'F',
+    },
+  ];
+  // 六孔 C 有高音 4，但切换后的六孔 F 没有；旧判定只看开头 C 指，会误判可转。
+  assert.deepEqual(getConvertedInstrumentTypes(falsePositive, hasFingering), []);
+
+  const validAcrossChange = makeNoteDocument([
+    { value: '1' },
+    { value: '4', hasLowDot: true },
+  ]);
+  validAcrossChange.keyChanges = [
+    {
+      id: 'to-f',
+      anchor: { measureId: 'm1', beforeElementId: 'note-1' },
+      keySignature: 'F',
+    },
+  ];
+  // 六孔 F 有低音 4；旧判定拿开头的六孔 C 指去查会漏掉这个可用版本。
+  assert.deepEqual(getConvertedInstrumentTypes(validAcrossChange, hasFingering), ['6-hole']);
+});
+
 test('十二孔 C 调曲谱生成原生、六孔、F 调与 G 调四个版本', () => {
   const profile = buildScoreProfile(makeDocument());
   const variants = buildScoreVariants({
     scoreId: 'score-1',
     title: '测试曲',
     native: { instrumentType: '12-hole', keySignature: 'C' },
+    document: makeDocument(),
     profile,
     timeSignature: '4/4',
     hasFingering: allowAll,
@@ -154,6 +251,7 @@ test('缺指法的版本标记为不支持，并从可收录列表排除', () =>
     scoreId: 'score-2',
     title: '测试曲',
     native: { instrumentType: '6-hole', keySignature: 'C' },
+    document: makeDocument(),
     profile,
     timeSignature: '4/4',
     hasFingering: noHigh,
@@ -184,6 +282,7 @@ test('按 key 取当前版本，未知 key 回落到原生版本', () => {
     scoreId: 'score-3',
     title: '测试曲',
     native: { instrumentType: '12-hole', keySignature: 'C' },
+    document: makeDocument(),
     profile,
     timeSignature: '4/4',
     hasFingering: allowAll,
@@ -195,4 +294,44 @@ test('按 key 取当前版本，未知 key 回落到原生版本', () => {
     getActiveVariant(variants, '1-c').key,
     'native'
   );
+});
+
+test('原生指法独立于谱面调号，覆盖检查按指法而非调号', () => {
+  const native = getNativeScoreSettings({
+    instrumentType: '12-hole',
+    keySignature: 'F',
+    fingeringKey: 'C',
+  });
+  assert.equal(native.keySignature, 'F');
+  assert.equal(native.fingeringKey, 'C');
+
+  const variants = buildScoreVariants({
+    scoreId: 'score-fingering',
+    title: '指法测试',
+    native,
+    document: makeDocument(),
+    profile: buildScoreProfile(makeDocument()),
+    timeSignature: '4/4',
+    hasFingering: (key) => key === 'C',
+  });
+  assert.equal(variants[0].keySignature, 'F');
+  assert.equal(variants[0].fingeringKey, 'C');
+  assert.equal(variants[0].supported, true);
+});
+
+test('分段调性/独立指法谱不生成会改变单一调号的版本', () => {
+  const variants = buildScoreVariants({
+    scoreId: 'score-mixed',
+    title: '分段调性',
+    native: { instrumentType: '12-hole', keySignature: 'F', fingeringKey: 'C' },
+    document: makeDocument(),
+    profile: buildScoreProfile(makeDocument()),
+    timeSignature: '4/4',
+    hasFingering: allowAll,
+    allowKeyVariants: false,
+  });
+
+  assert.deepEqual(variants.map((variant) => variant.key), ['native', '6-hole']);
+  assert.equal(variants[0].fingeringKey, 'C');
+  assert.equal(variants[1].fingeringKey, 'C');
 });

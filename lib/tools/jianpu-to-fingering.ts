@@ -9,16 +9,14 @@ export const JIANPU_MAX_NOTES = 200;
 
 export type JianpuRegister = "low" | "basic" | "high";
 
-export type JianpuNoteValue =
-  | "1"
-  | "2"
-  | "3"
-  | "4"
-  | "5"
-  | "6"
-  | "7"
-  | "#6"
-  | "b7";
+import type { NoteValue } from '../editor/types.ts';
+import {
+  formatNoteValue,
+  getNoteSolfegeName,
+  isNoteValue,
+} from '../editor/note-values.ts';
+
+export type JianpuNoteValue = NoteValue;
 
 export interface ParsedJianpuNote {
   value: JianpuNoteValue;
@@ -40,25 +38,13 @@ export interface JianpuParseResult {
   truncated: boolean;
 }
 
-const SOLFEGE: Record<string, string> = {
-  "1": "do",
-  "2": "re",
-  "3": "mi",
-  "4": "fa",
-  "5": "sol",
-  "6": "la",
-  "7": "si",
-  "#6": "升 la",
-  b7: "降 si",
-};
-
 interface TokenParseResult {
   notes: ParsedJianpuNote[];
   restCount: number;
 }
 
 function getSolfege(value: string, register: JianpuRegister): string {
-  const solfege = SOLFEGE[value] ?? value;
+  const solfege = getNoteSolfegeName(value);
 
   if (register === "high") return `高音 ${solfege}`;
   if (register === "low") return `低音 ${solfege}`;
@@ -137,21 +123,12 @@ function parseJianpuToken(token: string): TokenParseResult | null {
     if (highCount > 1 || lowCount > 1) return null;
     if (highCount > 0 && lowCount > 0) return null;
 
-    let value: JianpuNoteValue;
-
-    if (accidental === "#") {
-      if (digit !== "6") return null;
-      value = "#6";
-    } else if (accidental === "b") {
-      if (digit !== "7") return null;
-      value = "b7";
-    } else {
-      value = digit as JianpuNoteValue;
-    }
+    const value = `${accidental}${digit}`;
+    if (!isNoteValue(value)) return null;
 
     const register: JianpuRegister =
       highCount === 1 ? "high" : lowCount === 1 ? "low" : "basic";
-    const degree = value === "b7" ? "♭7" : value === "#6" ? "♯6" : value;
+    const degree = formatNoteValue(value);
     const registerPrefix =
       register === "high" ? "高音" : register === "low" ? "低音" : "";
 

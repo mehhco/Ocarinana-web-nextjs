@@ -3,11 +3,13 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { getFingeringUrl } from "@/components/editor/lib/fingeringMap";
+import { getAvailableKeySignatures, getFingeringUrl } from "@/components/editor/lib/fingeringMap";
+import { formatFingeringSystemLabel } from "@/components/editor/lib/constants";
 import { JianpuNote } from "@/components/jianpu-note";
 import { PrintFingeringButton } from "@/components/tools/print-fingering-button";
 import { FingeringSoundButton } from "@/components/tools/fingering-sound-button";
-import type { InstrumentType, KeySignature } from "@/lib/editor/types";
+import { FINGERING_SYSTEMS } from "@/lib/editor/types";
+import type { FingeringSystem, InstrumentType } from "@/lib/editor/types";
 import {
   parseJianpuInput,
   type JianpuRegister,
@@ -21,7 +23,7 @@ const INSTRUMENTS: Array<{ value: InstrumentType; label: string }> = [
   { value: "6-hole", label: "六孔" },
 ];
 
-const KEYS: KeySignature[] = ["C", "F", "G"];
+const KEYS: FingeringSystem[] = [...FINGERING_SYSTEMS];
 
 const EXAMPLES = [
   { label: "音阶", text: DEFAULT_INPUT },
@@ -37,7 +39,7 @@ interface ConvertedNote extends ParsedJianpuNote {
 
 interface FingeringCombo {
   instrumentType: InstrumentType;
-  keySignature: KeySignature;
+  keySignature: FingeringSystem;
 }
 
 function getInstrumentLabel(instrumentType: InstrumentType): string {
@@ -45,7 +47,7 @@ function getInstrumentLabel(instrumentType: InstrumentType): string {
 }
 
 function getComboLabel(combo: FingeringCombo): string {
-  return `${getInstrumentLabel(combo.instrumentType)} 1=${combo.keySignature}`;
+  return `${getInstrumentLabel(combo.instrumentType)} 1=${formatFingeringSystemLabel(combo.keySignature)}`;
 }
 
 function getRegisterAriaLabel(note: ParsedJianpuNote): string {
@@ -55,7 +57,7 @@ function getRegisterAriaLabel(note: ParsedJianpuNote): string {
 function convertNote(
   note: ParsedJianpuNote,
   instrumentType: InstrumentType,
-  keySignature: KeySignature
+  keySignature: FingeringSystem
 ): ConvertedNote {
   return {
     ...note,
@@ -72,7 +74,7 @@ function convertNote(
 export function JianpuToFingeringConverter() {
   const [source, setSource] = useState(DEFAULT_INPUT);
   const [instrumentType, setInstrumentType] = useState<InstrumentType>("12-hole");
-  const [keySignature, setKeySignature] = useState<KeySignature>("C");
+  const [keySignature, setKeySignature] = useState<FingeringSystem>("C");
   const [mergeDuplicates, setMergeDuplicates] = useState(false);
 
   const parsed = useMemo(() => parseJianpuInput(source), [source]);
@@ -169,7 +171,12 @@ export function JianpuToFingeringConverter() {
                 key={instrument.value}
                 type="button"
                 aria-pressed={instrumentType === instrument.value}
-                onClick={() => setInstrumentType(instrument.value)}
+                onClick={() => {
+                  setInstrumentType(instrument.value);
+                  if (!getAvailableKeySignatures(instrument.value).includes(keySignature)) {
+                    setKeySignature("C");
+                  }
+                }}
                 className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                   instrumentType === instrument.value
                     ? "bg-emerald-700 text-white shadow-sm"
@@ -186,7 +193,7 @@ export function JianpuToFingeringConverter() {
             role="group"
             aria-label="选择调号"
           >
-            {KEYS.map((key) => (
+            {KEYS.filter((key) => getAvailableKeySignatures(instrumentType).includes(key)).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -198,7 +205,7 @@ export function JianpuToFingeringConverter() {
                     : "text-zinc-600 hover:text-zinc-950 dark:text-slate-300 dark:hover:text-white"
                 }`}
               >
-                1={key}
+                1={formatFingeringSystemLabel(key)}
               </button>
             ))}
           </div>
@@ -226,7 +233,7 @@ export function JianpuToFingeringConverter() {
         <p className="mt-2 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
           空格或 <code>|</code> 分隔音符；高音在数字后加 <code>'</code>，低音加{" "}
           <code>,</code>，例如 <code>1'</code>、<code>6,</code>。升/降只支持{" "}
-          <code>#6</code>、<code>b7</code>；其它节奏符号和休止符{" "}
+          <code>#4</code>、<code>#6</code>、<code>b7</code> 等任意升降音；其它节奏符号和休止符{" "}
           <code>0</code> 会自动忽略。
         </p>
 
@@ -257,7 +264,7 @@ export function JianpuToFingeringConverter() {
             {parsed.invalidTokens.length > 5
               ? ` 等 ${parsed.invalidTokens.length} 个`
               : ""}
-            。请只保留数字 1–7、#6、b7 和高低音标记。
+            。请只保留数字 1–7、升降号和高低音标记。
           </p>
         ) : null}
       </div>

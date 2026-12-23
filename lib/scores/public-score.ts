@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
-import type { ScoreDocument } from '@/lib/editor/types';
+import type { InstrumentType, ScoreDocument } from '@/lib/editor/types';
+import { getInstrumentSearchFilter } from './instrument-search';
 
 export interface PublicScoreRecord {
   score_id: string;
@@ -84,7 +85,7 @@ export const getPublicScore = cache(
 export const getRelatedScores = cache(
   async (
     currentScoreId: string,
-    instrumentType: string | undefined,
+    instrumentType: InstrumentType,
     keySignature: string,
     limit = 3
   ): Promise<RelatedPublicScoreRecord[]> => {
@@ -98,12 +99,7 @@ export const getRelatedScores = cache(
       .neq('score_id', currentScoreId)
       .eq('document->settings->>keySignature', keySignature);
 
-    exactQuery =
-      instrumentType === '6-hole'
-        ? exactQuery.eq('document->settings->>instrumentType', '6-hole')
-        : exactQuery.or(
-            'document->settings->>instrumentType.eq.12-hole,document->settings->>instrumentType.is.null'
-          );
+    exactQuery = exactQuery.or(getInstrumentSearchFilter(instrumentType));
 
     const exactResult = await exactQuery
       .order('published_at', { ascending: false, nullsFirst: false })
@@ -119,12 +115,7 @@ export const getRelatedScores = cache(
       .eq('is_public', true)
       .neq('score_id', currentScoreId);
 
-    instrumentQuery =
-      instrumentType === '6-hole'
-        ? instrumentQuery.eq('document->settings->>instrumentType', '6-hole')
-        : instrumentQuery.or(
-            'document->settings->>instrumentType.eq.12-hole,document->settings->>instrumentType.is.null'
-          );
+    instrumentQuery = instrumentQuery.or(getInstrumentSearchFilter(instrumentType));
 
     const instrumentResult = await instrumentQuery
       .order('published_at', { ascending: false, nullsFirst: false })

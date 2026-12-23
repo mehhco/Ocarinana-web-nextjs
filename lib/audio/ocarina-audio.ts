@@ -3,7 +3,6 @@
 import {
   getFingeringNoteFrequency,
   getNoteFrequency,
-  normalizeKeySignature,
   normalizeTempo,
   type FingeringRegister,
   type ScorePlaybackTimeline,
@@ -447,7 +446,7 @@ export function playNotePreview(
   value: string,
   hasHighDot: boolean,
   hasLowDot: boolean,
-  keySignature: KeySignature | string,
+  keySignature: KeySignature,
   durationSeconds: number = 0.45,
   voiceMode: PlaybackVoiceMode = 'tone'
 ) {
@@ -455,8 +454,7 @@ export function playNotePreview(
 
   if (!context) return;
 
-  const normalizedKey = normalizeKeySignature(keySignature);
-  const frequency = getNoteFrequency(value, hasHighDot, hasLowDot, normalizedKey);
+  const frequency = getNoteFrequency(value, hasHighDot, hasLowDot, keySignature);
   const startTime = context.currentTime + 0.01;
 
   if (voiceMode === 'solfege') {
@@ -483,7 +481,7 @@ export function playNotePreview(
 export function playFingeringNotePreview(
   degree: string,
   register: FingeringRegister,
-  keySignature: KeySignature | string,
+  keySignature: KeySignature,
   durationSeconds: number = 0.5,
   voiceMode: PlaybackVoiceMode = 'tone'
 ) {
@@ -491,8 +489,7 @@ export function playFingeringNotePreview(
 
   if (!context) return;
 
-  const normalizedKey = normalizeKeySignature(keySignature);
-  const frequency = getFingeringNoteFrequency(degree, register, normalizedKey);
+  const frequency = getFingeringNoteFrequency(degree, register, keySignature);
   const startTime = context.currentTime + 0.01;
 
   if (voiceMode === 'solfege') {

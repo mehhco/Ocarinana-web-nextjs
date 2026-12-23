@@ -1,10 +1,14 @@
 import type {
-  Duration,
   KeySignature,
   ScoreDocument,
   ScoreElement,
   ScoreSection,
 } from '../editor/types';
+import { buildElementTonalityMap, getInitialTonality } from '../editor/tonality.ts';
+import { getNoteSemitones } from '../editor/note-values.ts';
+import { getDurationBeats } from '../editor/rhythm.ts';
+import { getTupletMultiplierAtPosition } from '../editor/tuplets.ts';
+export { getDurationBeats };
 
 /**
  * 曲谱播放的纯逻辑：音高换算、时值换算、按段落/播放顺序展开时间线。
@@ -46,32 +50,19 @@ export interface ScorePlaybackTimeline {
 
 export type FingeringRegister = 'low' | 'basic' | 'high';
 
-/** 以四分音符为一拍 */
-const DURATION_BEATS: Record<string, number> = {
-  '1': 4,
-  '1/2': 2,
-  '1/4': 1,
-  '1/8': 0.5,
-  '1/16': 0.25,
-  '1/32': 0.125,
-};
-
-const SCALE_SEMITONES: Record<string, number> = {
-  '1': 0,
-  '2': 2,
-  '3': 4,
-  '4': 5,
-  '5': 7,
-  '6': 9,
-  '7': 11,
-  b7: 10,
-  '#6': 10,
-};
-
 const TONIC_PITCH_CLASS: Record<KeySignature, number> = {
   C: 0,
+  'C#': 1,
+  D: 2,
+  Eb: 3,
+  E: 4,
   F: 5,
+  'F#': 6,
   G: 7,
+  Ab: 8,
+  A: 9,
+  Bb: 10,
+  B: 11,
 };
 
 /**
@@ -87,22 +78,9 @@ interface FlatElement {
   element: ScoreElement;
 }
 
-export function normalizeKeySignature(value: unknown): KeySignature {
-  return value === 'F' || value === 'G' ? value : 'C';
-}
-
 export function normalizeTempo(value: unknown): number {
   const numeric = typeof value === 'number' && Number.isFinite(value) ? value : 120;
   return Math.min(300, Math.max(40, Math.round(numeric)));
-}
-
-export function getDurationBeats(
-  duration: Duration | string | undefined,
-  hasAugmentationDot: boolean = false
-): number {
-  const base = DURATION_BEATS[duration ?? '1/4'] ?? 1;
-
-  return hasAugmentationDot ? base * 1.5 : base;
 }
 
 function getTonicMidi(keySignature: KeySignature): number {
@@ -115,7 +93,7 @@ export function getNoteMidi(
   hasLowDot: boolean,
   keySignature: KeySignature
 ): number {
-  const semitone = SCALE_SEMITONES[value] ?? 0;
+  const semitone = getNoteSemitones(value);
   const octaveOffset = hasHighDot ? 12 : hasLowDot ? -12 : 0;
 
   return getTonicMidi(keySignature) + semitone + octaveOffset;
@@ -141,7 +119,7 @@ export function getFingeringNoteMidi(
   register: FingeringRegister,
   keySignature: KeySignature
 ): number {
-  const semitone = SCALE_SEMITONES[degree] ?? 0;
+  const semitone = getNoteSemitones(degree);
   const octaveOffset = register === 'high' ? 12 : register === 'low' ? -12 : 0;
 
   return getTonicMidi(keySignature) + semitone + octaveOffset;
@@ -249,7 +227,8 @@ export function buildScorePlaybackTimeline(
   const measures = Array.isArray(document?.measures)
     ? (document.measures as ScoreDocument['measures'])
     : [];
-  const keySignature = normalizeKeySignature(document?.settings?.keySignature);
+  const tonalityByElement = buildElementTonalityMap(document);
+  const initialTonality = getInitialTonality(document?.settings);
   const tempo = normalizeTempo(document?.settings?.tempo);
   const flat: FlatElement[] = [];
 
@@ -289,7 +268,8 @@ export function buildScorePlaybackTimeline(
 
     const durationBeat = getDurationBeats(
       element.duration,
-      Boolean((element as { hasAugmentationDot?: boolean }).hasAugmentationDot)
+      Boolean((element as { hasAugmentationDot?: boolean }).hasAugmentationDot),
+      getTupletMultiplierAtPosition(document?.tupletGroups, item.measureIndex, item.elementIndex)
     );
 
     if (element.type === 'extension') {
@@ -340,7 +320,8 @@ export function buildScorePlaybackTimeline(
       const hasHighDot = Boolean(element.hasHighDot);
       const hasLowDot = Boolean(element.hasLowDot);
       const value = typeof element.value === 'string' ? element.value : '1';
-      const midi = getNoteMidi(value, hasHighDot, hasLowDot, keySignature);
+      const tone = tonalityByElement.get(element.id) ?? initialTonality;
+      const midi = getNoteMidi(value, hasHighDot, hasLowDot, tone.keySignature);
       const previousStep = steps[steps.length - 1];
       const continuesPreviousNote =
         awaitingSameNoteContinuation &&

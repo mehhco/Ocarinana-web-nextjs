@@ -8,6 +8,7 @@ import {
   privateScoreLimitError,
 } from "@/lib/billing/entitlements";
 import { shouldCreateNewScoreInCloud } from "@/lib/editor/cloud-save-policy";
+import { buildInstrumentSearchMetadata } from "@/lib/scores/instrument-search";
 
 interface ScoreListRow {
   score_id: string;
@@ -139,10 +140,11 @@ export async function POST(req: Request) {
   }
 
   const title = document.title;
+  const instrumentSearch = buildInstrumentSearchMetadata(document);
 
   const { data, error } = await supabase
     .from("scores")
-    .insert({ owner_user_id: user.id, title, document })
+    .insert({ owner_user_id: user.id, title, document, ...instrumentSearch })
     .select("score_id")
     .single();
   if (error) {
@@ -158,5 +160,4 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ scoreId: data.score_id });
 }
-
 

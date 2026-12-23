@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EyeIcon } from '@/components/ui/icons';
+import type { InstrumentType } from '@/lib/editor/types';
 import {
   getInstrumentLabel,
   getScoreSettings,
@@ -19,10 +20,24 @@ function formatDate(value: string | null): string {
   }).format(new Date(value));
 }
 
-export function PublicScoreCard({ score }: { score: PublicScoreListItem }) {
+export function PublicScoreCard({
+  score,
+  instrumentContext,
+}: {
+  score: PublicScoreListItem;
+  instrumentContext?: InstrumentType;
+}) {
   const settings = getScoreSettings(score);
+  const nativeInstrument: InstrumentType =
+    settings.instrumentType === '6-hole' ? '6-hole' : '12-hole';
   const instrumentLabel = getInstrumentLabel(settings.instrumentType);
-  const href = `/scores/${score.score_id}`;
+  const targetInstrumentLabel = instrumentContext
+    ? getInstrumentLabel(instrumentContext)
+    : null;
+  const isConverted = Boolean(instrumentContext && instrumentContext !== nativeInstrument);
+  const href = isConverted
+    ? `/scores/${score.score_id}/${instrumentContext}`
+    : `/scores/${score.score_id}`;
 
   return (
     <Card className="transition-shadow hover:shadow-lg">
@@ -35,7 +50,12 @@ export function PublicScoreCard({ score }: { score: PublicScoreListItem }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{instrumentLabel}</Badge>
+          <Badge variant="outline">
+            {isConverted ? `${instrumentLabel}原谱` : instrumentLabel}
+          </Badge>
+          {isConverted && targetInstrumentLabel && (
+            <Badge variant="secondary">可转{targetInstrumentLabel}</Badge>
+          )}
           <Badge variant="secondary">1={settings.keySignature || 'C'}</Badge>
           <Badge variant="outline">{settings.timeSignature || '4/4'}</Badge>
         </div>
@@ -46,7 +66,7 @@ export function PublicScoreCard({ score }: { score: PublicScoreListItem }) {
         <Button asChild size="sm" className="w-full">
           <Link href={href}>
             <EyeIcon className="h-4 w-4" />
-            查看乐谱
+            {isConverted && targetInstrumentLabel ? `查看${targetInstrumentLabel}版` : '查看乐谱'}
           </Link>
         </Button>
       </CardContent>

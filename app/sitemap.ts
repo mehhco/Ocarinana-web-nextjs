@@ -13,6 +13,7 @@ import {
   getNativeScoreSettings,
 } from '@/lib/scores/score-variants';
 import { hasFingering } from '@/components/editor/lib/fingeringMap';
+import { hasAdvancedTonality } from '@/lib/editor/tonality';
 import { publicStaticRoutes, SITE_LAST_MODIFIED } from '@/lib/seo/public-routes';
 import { siteUrl } from '@/lib/seo/site';
 import type { ScoreDocument } from '@/lib/editor/types';
@@ -69,8 +70,10 @@ async function getPublicScoreUrls(): Promise<MetadataRoute.Sitemap> {
         title,
         native,
         profile,
+        document: score.document,
         timeSignature: settings?.timeSignature || '4/4',
         hasFingering,
+        allowKeyVariants: !hasAdvancedTonality(score.document),
       });
 
       urls.push({

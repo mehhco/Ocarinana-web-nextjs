@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Trash2Icon } from '@/components/ui/icons';
 import { JianpuNote } from '@/components/jianpu-note';
 import { cn } from '@/lib/utils';
+import { resolveTonalityAtSelection } from '@/lib/editor/tonality';
 import { useScoreStore } from '../hooks/useScoreStore';
 import { getMobileNoteOptions, type MobilePitchRegister } from '../lib/mobileEditor';
 import { useEditorT } from '../i18n/editor-locale';
@@ -21,8 +22,9 @@ const REGISTER_OPTIONS: Array<{ value: MobilePitchRegister; zh: string; en: stri
 export function MobileNoteBar({ onOpenTools }: MobileNoteBarProps) {
   const t = useEditorT();
   const [register, setRegister] = useState<MobilePitchRegister>('basic');
-  const instrumentType = useScoreStore((state) => state.document.settings.instrumentType);
-  const keySignature = useScoreStore((state) => state.document.settings.keySignature);
+  const document = useScoreStore((state) => state.document);
+  const selectedMeasureIndex = useScoreStore((state) => state.selectedMeasureIndex);
+  const selectedNoteIndex = useScoreStore((state) => state.selectedNoteIndex);
   const addNote = useScoreStore((state) => state.addNote);
   const addRest = useScoreStore((state) => state.addRest);
   const deleteSelectedElement = useScoreStore((state) => state.deleteSelectedElement);
@@ -37,8 +39,12 @@ export function MobileNoteBar({ onOpenTools }: MobileNoteBarProps) {
     (state) => state.selectedMeasureIndex !== null && state.selectedNoteIndex !== null,
   );
   const options = useMemo(
-    () => getMobileNoteOptions(register, instrumentType, keySignature),
-    [instrumentType, keySignature, register],
+    () => getMobileNoteOptions(
+      register,
+      document.settings.instrumentType,
+      resolveTonalityAtSelection(document, selectedMeasureIndex, selectedNoteIndex).fingeringKey
+    ),
+    [document, register, selectedMeasureIndex, selectedNoteIndex],
   );
 
   return (
@@ -122,7 +128,7 @@ export function MobileNoteBar({ onOpenTools }: MobileNoteBarProps) {
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className={cn('grid gap-1', options.length > 7 ? 'grid-cols-8' : 'grid-cols-7')}>
         {options.map((option, index) => (
           <button
             key={`${register}-${index}`}

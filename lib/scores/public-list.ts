@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { getInstrumentSearchFilter } from './instrument-search';
+import type { PublicScoreSettingsSample } from './landing-policy';
 
 export interface PublicScoreSettings {
   instrumentType?: string | null;
@@ -61,12 +63,8 @@ export async function fetchPublicScores({
     .select('score_id, title, document, published_at, public_author_label')
     .eq('is_public', true);
 
-  if (instrumentType === '6-hole') {
-    query = query.eq('document->settings->>instrumentType', '6-hole');
-  } else if (instrumentType === '12-hole') {
-    query = query.or(
-      'document->settings->>instrumentType.eq.12-hole,document->settings->>instrumentType.is.null'
-    );
+  if (instrumentType) {
+    query = query.or(getInstrumentSearchFilter(instrumentType));
   }
 
   if (keySignature) {
@@ -96,7 +94,7 @@ export function getScoreSettings(score: PublicScoreListItem): PublicScoreSetting
  */
 export async function fetchPublicScoreSettingsSamples(
   limit = 1000
-): Promise<PublicScoreSettings[] | null> {
+): Promise<PublicScoreSettingsSample[] | null> {
   const supabase = createPublicClient();
 
   if (!supabase) {
@@ -105,7 +103,9 @@ export async function fetchPublicScoreSettingsSamples(
 
   const { data, error } = await supabase
     .from('scores')
-    .select('settings:document->settings')
+    .select(
+      'settings:document->settings, converted_instrument_types, instrument_search_rule_version'
+    )
     .eq('is_public', true)
     .limit(limit);
 
@@ -113,9 +113,21 @@ export async function fetchPublicScoreSettingsSamples(
     return null;
   }
 
-  return (data as Array<{ settings?: PublicScoreSettings | null }>).map(
-    (row) => row.settings ?? {}
-  );
+  return (
+    data as Array<{
+      settings?: PublicScoreSettings | null;
+      converted_instrument_types?: string[] | null;
+      instrument_search_rule_version?: number | null;
+    }>
+  ).map((row) => ({
+    instrumentType: row.settings?.instrumentType,
+    keySignature: row.settings?.keySignature,
+    convertedInstrumentTypes: (row.converted_instrument_types ?? []).filter(
+      (value): value is '6-hole' | '12-hole' =>
+        value === '6-hole' || value === '12-hole'
+    ),
+    instrumentSearchRuleVersion: row.instrument_search_rule_version ?? 0,
+  }));
 }
 
 /**

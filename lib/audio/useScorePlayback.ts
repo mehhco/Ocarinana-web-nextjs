@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ScoreDocument } from '../editor/types';
-import {
-  buildScorePlaybackTimeline,
-  normalizeKeySignature,
-} from './score-playback';
+import type { KeySignature, ScoreDocument } from '../editor/types';
+import { getInitialTonality } from '../editor/tonality';
+import { buildScorePlaybackTimeline } from './score-playback';
 import {
   clampPlaybackSpeed,
   playNotePreview,
@@ -28,7 +26,7 @@ export interface PlaybackPosition {
 
 export function useScorePlayback(document: Partial<ScoreDocument> | null | undefined) {
   const timeline = useMemo(() => buildScorePlaybackTimeline(document), [document]);
-  const keySignature = normalizeKeySignature(document?.settings?.keySignature);
+  const initialKeySignature = getInitialTonality(document?.settings).keySignature;
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [speed, setSpeedState] = useState(1);
   const [position, setPosition] = useState<PlaybackPosition | null>(null);
@@ -185,17 +183,23 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
   );
 
   const previewNote = useCallback(
-    (value: string, hasHighDot: boolean, hasLowDot: boolean, durationSeconds?: number) => {
+    (
+      value: string,
+      hasHighDot: boolean,
+      hasLowDot: boolean,
+      durationSeconds?: number,
+      keySignatureOverride?: KeySignature
+    ) => {
       playNotePreview(
         value,
         hasHighDot,
         hasLowDot,
-        keySignature,
+        keySignatureOverride ?? initialKeySignature,
         durationSeconds ?? (voiceMode === 'solfege' ? 0.6 : undefined),
         voiceMode
       );
     },
-    [keySignature, voiceMode]
+    [initialKeySignature, voiceMode]
   );
 
   return {

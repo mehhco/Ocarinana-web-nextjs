@@ -16,6 +16,7 @@ import {
   type ScoreVariantDescriptor,
   type ScoreVariantKey,
 } from './score-variants';
+import { hasAdvancedTonality } from '../editor/tonality';
 
 export interface PublicScoreView {
   score: PublicScoreRecord;
@@ -47,8 +48,10 @@ export const getPublicScoreView = cache(
       title: score.title,
       native,
       profile,
+      document: score.document,
       timeSignature: settings.timeSignature || '4/4',
       hasFingering,
+      allowKeyVariants: !hasAdvancedTonality(score.document),
     });
     const active = variants.find((variant) => variant.key === activeKey) ?? null;
     const relatedScores = active

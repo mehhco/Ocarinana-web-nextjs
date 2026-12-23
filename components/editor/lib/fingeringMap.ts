@@ -1,5 +1,5 @@
-import { DEFAULT_INSTRUMENT_TYPE } from './constants';
-import type { FingeringKey, InstrumentType, KeySignature } from '@/lib/editor/types';
+import { DEFAULT_INSTRUMENT_TYPE } from './constants.ts';
+import type { FingeringKey, FingeringMap, FingeringSystem, InstrumentType } from '@/lib/editor/types';
 
 const FINGERING_BASE_PATH = '/webfile/static';
 
@@ -95,7 +95,7 @@ const SIX_HOLE_G_FINGERING: Partial<Record<FingeringKey, string>> = {
   '7-low': `${FINGERING_BASE_PATH}/6hole-G-graph/7l.svg`,
 };
 
-export const FINGERING_MAP: Record<InstrumentType, Record<KeySignature, Partial<Record<FingeringKey, string>>>> = {
+export const FINGERING_MAP: FingeringMap = {
   '12-hole': {
     C: TWELVE_HOLE_C_FINGERING,
     F: TWELVE_HOLE_F_FINGERING,
@@ -109,7 +109,7 @@ export const FINGERING_MAP: Record<InstrumentType, Record<KeySignature, Partial<
 };
 
 export function getFingeringUrl(
-  keySignature: KeySignature,
+  keySignature: FingeringSystem,
   noteValue: string,
   hasHighDot: boolean = false,
   hasLowDot: boolean = false,
@@ -130,7 +130,7 @@ export function getFingeringUrl(
 }
 
 export function hasFingering(
-  keySignature: KeySignature,
+  keySignature: FingeringSystem,
   noteValue: string,
   hasHighDot: boolean = false,
   hasLowDot: boolean = false,
@@ -141,12 +141,12 @@ export function hasFingering(
 
 export function getAvailableKeySignatures(
   instrumentType: InstrumentType = DEFAULT_INSTRUMENT_TYPE
-): KeySignature[] {
-  return Object.keys(FINGERING_MAP[instrumentType] ?? FINGERING_MAP[DEFAULT_INSTRUMENT_TYPE]) as KeySignature[];
+): FingeringSystem[] {
+  return Object.keys(FINGERING_MAP[instrumentType] ?? FINGERING_MAP[DEFAULT_INSTRUMENT_TYPE]) as FingeringSystem[];
 }
 
 export function getFingeringMapForKey(
-  keySignature: KeySignature,
+  keySignature: FingeringSystem,
   instrumentType: InstrumentType = DEFAULT_INSTRUMENT_TYPE
 ): Partial<Record<FingeringKey, string>> | null {
   return FINGERING_MAP[instrumentType]?.[keySignature] || null;
