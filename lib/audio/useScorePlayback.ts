@@ -12,6 +12,10 @@ import {
 } from './ocarina-audio';
 import type { PlaybackVoiceMode } from './solfege';
 import {
+  readMetronomePreference,
+  writeMetronomePreference,
+} from './metronome-preference';
+import {
   readVoiceModePreference,
   writeVoiceModePreference,
 } from './voice-mode-preference';
@@ -27,10 +31,12 @@ export interface PlaybackPosition {
 export function useScorePlayback(document: Partial<ScoreDocument> | null | undefined) {
   const timeline = useMemo(() => buildScorePlaybackTimeline(document), [document]);
   const initialKeySignature = getInitialTonality(document?.settings).keySignature;
+  const timeSignature = document?.settings?.timeSignature ?? '4/4';
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [speed, setSpeedState] = useState(1);
   const [position, setPosition] = useState<PlaybackPosition | null>(null);
   const [voiceMode, setVoiceModeState] = useState<PlaybackVoiceMode>('tone');
+  const [metronomeEnabled, setMetronomeEnabledState] = useState(false);
   const handleRef = useRef<PlaybackHandle | null>(null);
   const previousVoiceModeRef = useRef<PlaybackVoiceMode>('tone');
 
@@ -38,6 +44,10 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
 
   useEffect(() => {
     setVoiceModeState(readVoiceModePreference());
+  }, []);
+
+  useEffect(() => {
+    setMetronomeEnabledState(readMetronomePreference());
   }, []);
 
   useEffect(() => {
@@ -49,6 +59,12 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
   const setVoiceMode = useCallback((next: PlaybackVoiceMode) => {
     setVoiceModeState(next);
     writeVoiceModePreference(next);
+  }, []);
+
+  const setMetronomeEnabled = useCallback((enabled: boolean) => {
+    setMetronomeEnabledState(enabled);
+    writeMetronomePreference(enabled);
+    handleRef.current?.setMetronomeEnabled(enabled);
   }, []);
 
   const disposeHandle = useCallback(() => {
@@ -71,6 +87,8 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
         fromBeat,
         speed: nextSpeed,
         voiceMode: nextVoiceMode,
+        timeSignature,
+        metronomeEnabled,
         onStep: (stepIndex) => {
           const step = timeline.cursorSteps[stepIndex];
 
@@ -97,7 +115,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
       handleRef.current = handle;
       setStatus('playing');
     },
-    [disposeHandle, timeline]
+    [disposeHandle, metronomeEnabled, timeline, timeSignature]
   );
 
   useEffect(() => {
@@ -207,6 +225,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
     speed,
     position,
     voiceMode,
+    metronomeEnabled,
     canPlay,
     totalBeats: timeline.totalBeats,
     tempo: timeline.tempo,
@@ -217,6 +236,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
     stop: resetPlayback,
     setSpeed,
     setVoiceMode,
+    setMetronomeEnabled,
     previewNote,
   };
 }

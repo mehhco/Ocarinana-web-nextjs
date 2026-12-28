@@ -1,6 +1,6 @@
 'use client';
 
-import { Pause, Play, Square } from 'lucide-react';
+import { AudioLines, Pause, Play, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { PlaybackVoiceMode } from '@/lib/audio/solfege';
@@ -20,10 +20,12 @@ interface EditorPlaybackBarProps {
   speed: number;
   tempo: number;
   voiceMode: PlaybackVoiceMode;
+  metronomeEnabled: boolean;
   onToggle: () => void;
   onStop: () => void;
   onSpeedChange: (speed: number) => void;
   onVoiceModeChange: (mode: PlaybackVoiceMode) => void;
+  onMetronomeChange: (enabled: boolean) => void;
   onApplyTempo: (tempo: number) => void;
 }
 
@@ -33,10 +35,12 @@ export function EditorPlaybackBar({
   speed,
   tempo,
   voiceMode,
+  metronomeEnabled,
   onToggle,
   onStop,
   onSpeedChange,
   onVoiceModeChange,
+  onMetronomeChange,
   onApplyTempo,
 }: EditorPlaybackBarProps) {
   const t = useEditorT();
@@ -75,6 +79,12 @@ export function EditorPlaybackBar({
     : status === 'paused'
       ? t('继续', 'Resume')
       : t('播放', 'Play');
+  const metronomeTitle = metronomeEnabled
+    ? t('节拍器已开启，点击关闭', 'Metronome is on — click to turn it off')
+    : t(
+        '开启节拍器：跟随当前拍号打拍，2/4、3/4、4/4 每拍一下；6/8 每小节六下，第 1、4 下重音',
+        'Turn on the metronome: one click per beat in 2/4, 3/4 and 4/4; six eighth-note clicks in 6/8 with accents on 1 and 4'
+      );
 
   return (
     <div
@@ -128,7 +138,7 @@ export function EditorPlaybackBar({
       </span>
 
       {canPlay && (
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           <label className="flex items-center gap-1 text-[11px] text-slate-500">
             <span className="hidden sm:inline">{t('速度', 'Speed')}</span>
             <select
@@ -174,6 +184,24 @@ export function EditorPlaybackBar({
               )}
             </div>
           )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={t('节拍器', 'Metronome')}
+            aria-pressed={metronomeEnabled}
+            onClick={() => onMetronomeChange(!metronomeEnabled)}
+            title={metronomeTitle}
+            className={cn(
+              'h-8 gap-1.5 rounded-full px-2.5 text-xs',
+              metronomeEnabled
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800'
+                : 'bg-white text-slate-500'
+            )}
+          >
+            <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('节拍', 'Metronome')}
+          </Button>
           <Button
             type="button"
             size="sm"

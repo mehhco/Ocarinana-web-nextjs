@@ -486,10 +486,12 @@ const ScoreEditorInner = memo(function ScoreEditorInner({
               speed={playback.speed}
               tempo={playback.tempo}
               voiceMode={playback.voiceMode}
+              metronomeEnabled={playback.metronomeEnabled}
               onToggle={playback.toggle}
               onStop={playback.stop}
               onSpeedChange={playback.setSpeed}
               onVoiceModeChange={playback.setVoiceMode}
+              onMetronomeChange={playback.setMetronomeEnabled}
               onApplyTempo={handleApplyPlaybackTempo}
             />
             <div className="min-h-0 flex-1">

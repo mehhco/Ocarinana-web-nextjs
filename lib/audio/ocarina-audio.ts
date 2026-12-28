@@ -21,7 +21,8 @@ import {
   getSolfegeSample,
   type SolfegeSample,
 } from './solfege-samples';
-import type { DynamicMark, KeySignature } from '../editor/types';
+import { buildPlaybackMetronomePulses } from './playback-metronome';
+import type { DynamicMark, KeySignature, TimeSignature } from '../editor/types';
 
 /**
  * Web Audio 播放器：陶笛音色合成 + 整曲调度。
@@ -546,6 +547,8 @@ export interface PlaybackHandle {
   pause: () => void;
   resume: () => void;
   stop: () => void;
+  /** 播放中实时开关节拍器，不打断当前旋律 */
+  setMetronomeEnabled: (enabled: boolean) => void;
   getCurrentBeat: () => number;
   /** 当前高亮位置索引，对应时间线的 cursorSteps */
   getCurrentStepIndex: () => number;
@@ -557,6 +560,8 @@ export interface StartScorePlaybackOptions {
   speed: number;
   volume?: number;
   voiceMode?: PlaybackVoiceMode;
+  timeSignature?: TimeSignature;
+  metronomeEnabled?: boolean;
   onStep?: (stepIndex: number) => void;
   onFinish?: () => void;
 }
@@ -567,6 +572,28 @@ const DYNAMIC_VOLUME_SCALES: Record<DynamicMark, number> = {
   mf: 1,
   f: 1.2,
 };
+
+function scheduleMetronomeClick(
+  context: AudioContext,
+  destination: AudioNode,
+  time: number,
+  accent: boolean
+) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(accent ? 1320 : 880, time);
+
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(accent ? 0.12 : 0.07, time + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+
+  oscillator.connect(gain);
+  gain.connect(destination);
+  oscillator.start(time);
+  oscillator.stop(time + 0.08);
+}
 
 export function startScorePlayback(options: StartScorePlaybackOptions): PlaybackHandle | null {
   const AudioContextCtor = getAudioContextConstructor();
@@ -585,6 +612,10 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
   masterGain.gain.value = options.volume ?? 1;
   masterGain.connect(context.destination);
 
+  const metronomeGain = context.createGain();
+  metronomeGain.gain.value = options.metronomeEnabled ? 1 : 0;
+  metronomeGain.connect(masterGain);
+
   const { steps, totalBeats, tempo } = options.timeline;
   const cursorSteps = options.timeline.cursorSteps ?? steps;
   const speed = clampPlaybackSpeed(options.speed);
@@ -592,6 +623,20 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
   const fromBeat = Math.max(0, Math.min(options.fromBeat ?? 0, totalBeats));
   const startAt = context.currentTime + 0.06;
   const voiceMode: PlaybackVoiceMode = options.voiceMode ?? 'tone';
+
+  // 拍点一次排完，通过共享增益实时开关；这样中途开关节拍器不必重播当前旋律。
+  buildPlaybackMetronomePulses(
+    options.timeSignature ?? '4/4',
+    totalBeats,
+    fromBeat
+  ).forEach((pulse) => {
+    scheduleMetronomeClick(
+      context,
+      metronomeGain,
+      startAt + (pulse.beat - fromBeat) * secondsPerBeat,
+      pulse.accent
+    );
+  });
 
   steps.forEach((step) => {
     if (step.type !== 'note' || typeof step.frequency !== 'number') return;
@@ -756,6 +801,14 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
       if (finished) return;
       finished = true;
       closeContext();
+    },
+    setMetronomeEnabled(enabled) {
+      if (closed) return;
+
+      const now = context.currentTime;
+      metronomeGain.gain.cancelScheduledValues(now);
+      metronomeGain.gain.setValueAtTime(metronomeGain.gain.value, now);
+      metronomeGain.gain.linearRampToValueAtTime(enabled ? 1 : 0, now + 0.025);
     },
     getCurrentBeat() {
       return readCurrentBeat();

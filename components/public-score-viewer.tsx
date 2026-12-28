@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pause, Play, Square } from "lucide-react";
+import { AudioLines, Pause, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EyeIcon, EyeOffIcon, ImageIcon } from "@/components/ui/icons";
 import { ScoreCanvas } from "@/components/editor/core/ScoreCanvas";
@@ -297,6 +297,30 @@ export function PublicScoreViewer({ document, displayPreset = "native" }: Public
                   ))}
                 </select>
               </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-label="节拍器"
+                aria-pressed={playback.metronomeEnabled}
+                onClick={() =>
+                  playback.setMetronomeEnabled(!playback.metronomeEnabled)
+                }
+                title={
+                  playback.metronomeEnabled
+                    ? "节拍器已开启，点击关闭"
+                    : "开启节拍器：跟随当前拍号打拍，2/4、3/4、4/4 每拍一下；6/8 每小节六下，第 1、4 下重音"
+                }
+                className={cn(
+                  "h-8 gap-1.5 px-2.5",
+                  playback.metronomeEnabled
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200"
+                    : "text-slate-500 dark:text-slate-300"
+                )}
+              >
+                <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+                节拍
+              </Button>
               <Button
                 type="button"
                 size="sm"
