@@ -34,7 +34,7 @@ export function useScorePlayback(document: Partial<ScoreDocument> | null | undef
   const handleRef = useRef<PlaybackHandle | null>(null);
   const previousVoiceModeRef = useRef<PlaybackVoiceMode>('tone');
 
-  const canPlay = timeline.steps.some((step) => step.type === 'note');
+  const canPlay = timeline.cursorSteps.length > 0;
 
   useEffect(() => {
     setVoiceModeState(readVoiceModePreference());

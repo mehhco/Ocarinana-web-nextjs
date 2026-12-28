@@ -2,6 +2,7 @@
 
 import {
   getFingeringNoteFrequency,
+  getMidiFrequency,
   getNoteFrequency,
   normalizeTempo,
   type FingeringRegister,
@@ -20,7 +21,7 @@ import {
   getSolfegeSample,
   type SolfegeSample,
 } from './solfege-samples';
-import type { KeySignature } from '../editor/types';
+import type { DynamicMark, KeySignature } from '../editor/types';
 
 /**
  * Web Audio 播放器：陶笛音色合成 + 整曲调度。
@@ -125,20 +126,36 @@ function scheduleOcarinaVoice(
   destination: AudioNode,
   frequency: number,
   startTime: number,
-  duration: number
+  duration: number,
+  options: {
+    volumeScale?: number;
+    legatoFromPrevious?: boolean;
+    minimumDuration?: number;
+  } = {}
 ) {
-  const safeDuration = Math.max(duration, 0.08);
+  const volumeScale = Math.max(0, options.volumeScale ?? 1);
+  const legatoFromPrevious = options.legatoFromPrevious === true;
+  const safeDuration = Math.max(duration, options.minimumDuration ?? 0.08);
   const endTime = startTime + safeDuration;
-  const attackEnd = Math.min(startTime + 0.022, endTime - 0.01);
+  const attackEnd = legatoFromPrevious
+    ? Math.min(startTime + 0.012, Math.max(startTime + 0.002, endTime - 0.01))
+    : Math.min(startTime + 0.022, endTime - 0.01);
   const releaseStart = Math.max(
     attackEnd + 0.005,
     endTime - Math.min(0.11, safeDuration * 0.35)
   );
-  const peak = 0.12;
+  const peak = 0.12 * volumeScale;
 
   const voiceGain = context.createGain();
-  voiceGain.gain.setValueAtTime(0.0001, startTime);
-  voiceGain.gain.linearRampToValueAtTime(peak, attackEnd);
+
+  if (legatoFromPrevious) {
+    // 连奏的后续音不重新起音，从前一个音的余量处接上，避免音间重新吐音。
+    voiceGain.gain.setValueAtTime(Math.max(0.0001, peak * 0.82), startTime);
+    voiceGain.gain.linearRampToValueAtTime(peak, attackEnd);
+  } else {
+    voiceGain.gain.setValueAtTime(0.0001, startTime);
+    voiceGain.gain.linearRampToValueAtTime(peak, attackEnd);
+  }
 
   if (releaseStart > attackEnd) {
     voiceGain.gain.setValueAtTime(peak, releaseStart);
@@ -187,7 +204,7 @@ function scheduleOcarinaVoice(
   // 起音时的气息声：短促带通噪声，给音头一点“吹气感”
   const noiseBuffer = getBreathNoiseBuffer(context);
 
-  if (noiseBuffer) {
+  if (noiseBuffer && !legatoFromPrevious) {
     const noiseSource = context.createBufferSource();
     noiseSource.buffer = noiseBuffer;
 
@@ -201,7 +218,7 @@ function scheduleOcarinaVoice(
 
     noiseGain.gain.setValueAtTime(0.0001, startTime);
     noiseGain.gain.linearRampToValueAtTime(
-      0.028,
+      0.028 * volumeScale,
       Math.min(startTime + 0.018, chiffEnd - 0.005)
     );
     noiseGain.gain.exponentialRampToValueAtTime(
@@ -225,7 +242,8 @@ function scheduleSolfegeConsonant(
   context: AudioContext,
   destination: AudioNode,
   consonant: SolfegeConsonant,
-  startTime: number
+  startTime: number,
+  volumeScale = 1
 ) {
   const noiseBuffer = getBreathNoiseBuffer(context);
 
@@ -244,7 +262,7 @@ function scheduleSolfegeConsonant(
 
   consonantGain.gain.setValueAtTime(0.0001, startTime);
   consonantGain.gain.linearRampToValueAtTime(
-    consonant.gain,
+    consonant.gain * volumeScale,
     startTime + Math.min(0.006, consonant.duration * 0.4)
   );
   consonantGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
@@ -267,7 +285,8 @@ function scheduleFormantSolfegeVoice(
   syllable: SolfegeSyllable,
   frequency: number,
   startTime: number,
-  duration: number
+  duration: number,
+  volumeScale = 1
 ) {
   const profile = SOLFEGE_PROFILES[syllable];
   const safeDuration = Math.max(duration, 0.1);
@@ -277,7 +296,7 @@ function scheduleFormantSolfegeVoice(
     attackEnd + 0.01,
     endTime - Math.min(0.14, safeDuration * 0.35)
   );
-  const peak = 0.2;
+  const peak = 0.2 * volumeScale;
 
   const voiceGain = context.createGain();
   voiceGain.gain.setValueAtTime(0.0001, startTime);
@@ -329,7 +348,13 @@ function scheduleFormantSolfegeVoice(
   }
 
   if (profile.consonant) {
-    scheduleSolfegeConsonant(context, destination, profile.consonant, startTime);
+    scheduleSolfegeConsonant(
+      context,
+      destination,
+      profile.consonant,
+      startTime,
+      volumeScale
+    );
   }
 }
 
@@ -370,7 +395,8 @@ function scheduleSampledSolfegeVoice(
   syllable: SolfegeSyllable,
   frequency: number,
   startTime: number,
-  duration: number
+  duration: number,
+  volumeScale = 1
 ): boolean {
   const selected = chooseSolfegeSample(syllable, frequency, duration);
 
@@ -384,7 +410,7 @@ function scheduleSampledSolfegeVoice(
   source.playbackRate.value = playbackRate;
 
   const sampleGain = context.createGain();
-  const gainValue = sample.gain;
+  const gainValue = sample.gain * volumeScale;
   const naturalDuration = buffer.duration / playbackRate;
   const noteDuration = Math.max(duration, 0.06);
   const noteEnd = startTime + noteDuration;
@@ -415,7 +441,8 @@ function scheduleSolfegeVoice(
   syllable: SolfegeSyllable,
   frequency: number,
   startTime: number,
-  duration: number
+  duration: number,
+  volumeScale = 1
 ) {
   const loweredFrequency = frequency * SOLFEGE_PLAYBACK_OCTAVE_FACTOR;
   const playedSample = scheduleSampledSolfegeVoice(
@@ -424,7 +451,8 @@ function scheduleSolfegeVoice(
     syllable,
     loweredFrequency,
     startTime,
-    duration
+    duration,
+    volumeScale
   );
 
   if (playedSample) {
@@ -437,7 +465,8 @@ function scheduleSolfegeVoice(
     syllable,
     loweredFrequency,
     startTime,
-    duration
+    duration,
+    volumeScale
   );
 }
 
@@ -532,6 +561,13 @@ export interface StartScorePlaybackOptions {
   onFinish?: () => void;
 }
 
+const DYNAMIC_VOLUME_SCALES: Record<DynamicMark, number> = {
+  p: 0.6,
+  mp: 0.8,
+  mf: 1,
+  f: 1.2,
+};
+
 export function startScorePlayback(options: StartScorePlaybackOptions): PlaybackHandle | null {
   const AudioContextCtor = getAudioContextConstructor();
 
@@ -566,21 +602,87 @@ export function startScorePlayback(options: StartScorePlaybackOptions): Playback
 
     const audibleStartBeat = Math.max(step.startBeat, fromBeat);
     const when = startAt + (audibleStartBeat - fromBeat) * secondsPerBeat;
-    const duration = (stepEndBeat - audibleStartBeat) * secondsPerBeat * 0.96;
+    const spanSeconds = (stepEndBeat - audibleStartBeat) * secondsPerBeat;
+    const startsAtStepStart = audibleStartBeat <= step.startBeat + 0.0001;
+    const legatoToNext = voiceMode === 'tone' && step.legatoToNext === true;
+    const dynamicGain = step.dynamic ? DYNAMIC_VOLUME_SCALES[step.dynamic] : 1;
+    let duration = spanSeconds * (legatoToNext ? 1 : 0.96);
 
-    if (voiceMode === 'solfege') {
-      scheduleSolfegeVoice(
-        context,
-        masterGain,
-        getSolfegeSyllable(step.value ?? '1'),
-        step.frequency,
-        when,
-        duration
+    if (step.breathAfter) {
+      duration = Math.max(0.06, duration - Math.min(0.16, spanSeconds * 0.25));
+    }
+
+    const legatoFromPrevious =
+      voiceMode === 'tone' && startsAtStepStart && step.legatoFromPrevious === true;
+
+    const scheduleVoice = (
+      value: string,
+      frequency: number,
+      voiceStartTime: number,
+      voiceDuration: number,
+      connectedFromPrevious: boolean
+    ) => {
+      if (voiceMode === 'solfege') {
+        scheduleSolfegeVoice(
+          context,
+          masterGain,
+          getSolfegeSyllable(value),
+          frequency,
+          voiceStartTime,
+          voiceDuration,
+          dynamicGain
+        );
+        return;
+      }
+
+      scheduleOcarinaVoice(context, masterGain, frequency, voiceStartTime, voiceDuration, {
+        volumeScale: dynamicGain,
+        legatoFromPrevious: connectedFromPrevious,
+      });
+    };
+
+    const ornamentNeighborMidi = startsAtStepStart ? step.ornamentNeighborMidi : undefined;
+    const ornamentNeighborValue = startsAtStepStart ? step.ornamentNeighborValue : undefined;
+
+    if (
+      step.ornament &&
+      ornamentNeighborMidi !== undefined &&
+      ornamentNeighborValue &&
+      duration >= 0.12
+    ) {
+      const ornamentWindow = Math.min(0.16, duration * 0.35);
+      const firstMainDuration = ornamentWindow * 0.45;
+      const neighborDuration = ornamentWindow - firstMainDuration;
+      const remainingMainDuration = duration - ornamentWindow;
+      const mainValue = step.value ?? '1';
+      const mainFrequency = step.frequency;
+      const neighborFrequency = getMidiFrequency(ornamentNeighborMidi);
+
+      scheduleVoice(mainValue, mainFrequency, when, firstMainDuration, legatoFromPrevious);
+      scheduleVoice(
+        ornamentNeighborValue,
+        neighborFrequency,
+        when + firstMainDuration,
+        neighborDuration,
+        true
+      );
+      scheduleVoice(
+        mainValue,
+        mainFrequency,
+        when + ornamentWindow,
+        remainingMainDuration,
+        true
       );
       return;
     }
 
-    scheduleOcarinaVoice(context, masterGain, step.frequency, when, duration);
+    scheduleVoice(
+      step.value ?? '1',
+      step.frequency,
+      when,
+      duration,
+      legatoFromPrevious
+    );
   });
 
   context.resume().catch(() => {});
